@@ -1,0 +1,62 @@
+{
+    "_comment": "Egg for ServerCore, see docs/pterodactyl.md",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-31T00:00:00+00:00",
+    "name": "ServerCore",
+    "author": "186107579+Ztxkk@users.noreply.github.com",
+    "description": "Dashboard, Redis and MariaDB for a ServerCore network. https://github.com/Ztxkk/ServerCore",
+    "features": null,
+    "docker_images": {
+        "ServerCore": "~servercore-pterodactyl:local"
+    },
+    "file_denylist": [],
+    "startup": "servercore",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"The dashboard is available\"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/ash\nmkdir -p /mnt/server\necho \"Nothing to install\"\n",
+            "container": "ghcr.io/pterodactyl/installers:alpine",
+            "entrypoint": "ash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Redis port",
+            "description": "Has to be one of the ports of this server.",
+            "env_variable": "REDIS_PORT",
+            "default_value": "16379",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|integer|between:1024,65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Database port",
+            "description": "Has to be one of the ports of this server.",
+            "env_variable": "DATABASE_PORT",
+            "default_value": "13306",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|integer|between:1024,65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Network name",
+            "description": "The value of network.name on all game servers.",
+            "env_variable": "NETWORK_NAME",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|regex:/^[a-z0-9_-]{1,32}$/",
+            "field_type": "text"
+        }
+    ]
+}

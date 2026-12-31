@@ -5,3 +5,4 @@ docs
 deploy
 !deploy/admin.Dockerfile
 !deploy/admin.jar
+!deploy/pterodactyl/entrypoint.sh

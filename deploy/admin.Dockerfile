@@ -13,6 +13,18 @@ COPY deploy/admin.jar /admin.jar
 
 FROM ${JAR_SOURCE} AS jar
 
+# Redis, MariaDB and the administration service in one image, for the egg in deploy/pterodactyl:
+#   docker build -f deploy/admin.Dockerfile --target pterodactyl -t servercore-pterodactyl:local .
+FROM mariadb:11.8 AS pterodactyl
+RUN apt-get update && apt-get install -y --no-install-recommends redis-server && rm -rf /var/lib/apt/lists/*
+COPY --from=eclipse-temurin:25-jre /opt/java/openjdk /opt/java/openjdk
+COPY --from=jar /admin.jar /opt/servercore/admin.jar
+COPY deploy/pterodactyl/entrypoint.sh /opt/servercore/entrypoint.sh
+ENV PATH=/opt/java/openjdk/bin:$PATH HOME=/home/container LANG=C.UTF-8
+WORKDIR /home/container
+ENTRYPOINT ["bash", "/opt/servercore/entrypoint.sh"]
+CMD []
+
 FROM eclipse-temurin:25-jre
 COPY --from=jar /admin.jar /opt/servercore/admin.jar
 # Overridden in compose.yml, so that the mounted configuration belongs to the right user.

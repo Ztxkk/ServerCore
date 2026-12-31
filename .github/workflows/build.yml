@@ -48,3 +48,12 @@ jobs:
       - run: docker compose --profile https config -q
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 100
+
+  # Dashboard, Redis and MariaDB as one server of Pterodactyl.
+  pterodactyl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/admin.Dockerfile --target pterodactyl -t servercore-pterodactyl:local .
+      - run: bash deploy/pterodactyl/test.sh
