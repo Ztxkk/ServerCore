@@ -1,0 +1,125 @@
+# Redis, MariaDB, the administration service and HTTPS for one machine. Run deploy/setup.sh first. See docs/deployment.md.
+name: servercore
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  redis:
+    <<: *defaults
+    image: redis:8
+    command:
+      - redis-server
+      - --aclfile
+      - /etc/redis/users.acl
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - ""
+      - --maxmemory
+      - ${REDIS_MEMORY:-512mb}
+      # Never delete messages or sessions silently. Writing fails instead if the memory is full.
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis:/data
+      - ./secrets/users.acl:/etc/redis/users.acl:ro
+    # Game servers on this machine connect here. Never use 0.0.0.0.
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "--user", "health", "--pass", "none", "--no-auth-warning", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  mariadb:
+    <<: *defaults
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: servercore
+      MARIADB_USER: servercore
+      MARIADB_PASSWORD_FILE: /run/secrets/database_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/database_root_password
+      # The root user works only inside of the container, not over the network.
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_AUTO_UPGRADE: "1"
+    secrets: [database_password, database_root_password]
+    volumes:
+      - mariadb:/var/lib/mysql
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${DATABASE_PORT:-3306}:3306"]
+    # Writes all open transactions before the container ends.
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  admin:
+    <<: *defaults
+    image: servercore-admin:${SERVERCORE_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/admin.Dockerfile
+      args:
+        JAR_SOURCE: ${ADMIN_JAR_SOURCE:-build}
+    user: "${ADMIN_UID:?run deploy/setup.sh first}:${ADMIN_GID:?run deploy/setup.sh first}"
+    depends_on:
+      redis: { condition: service_healthy }
+      mariadb: { condition: service_healthy }
+    environment:
+      SERVERCORE_SERVER_ID: admin
+      SERVERCORE_NETWORK_NAME: ${NETWORK_NAME:-main}
+      SERVERCORE_REDIS_HOST: redis
+      SERVERCORE_REDIS_USERNAME: servercore
+      SERVERCORE_REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      SERVERCORE_STORAGE_HOST: mariadb
+      SERVERCORE_STORAGE_PASSWORD_FILE: /run/secrets/database_password
+      SERVERCORE_SECURITY_SECRET_FILE: /run/secrets/network_secret
+      SERVERCORE_ADMIN_LISTEN: 0.0.0.0
+      SERVERCORE_ADMIN_BEHIND_PROXY: "true"
+      SERVERCORE_ADMIN_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+    secrets: [redis_password, database_password, network_secret, metrics_token]
+    volumes:
+      - ./admin:/config
+    # For a reverse proxy that already runs on this machine. Must stay on loopback, because the service trusts it.
+    ports: ["127.0.0.1:${ADMIN_PORT:-8080}:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    # Checking passwords is slow on purpose. Strangers who try many must not slow down the game servers on this machine.
+    cpus: 1.0
+
+  caddy:
+    <<: *defaults
+    image: caddy:2
+    profiles: [https]
+    depends_on: [admin]
+    environment:
+      PANEL_DOMAIN: ${PANEL_DOMAIN:-localhost}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+secrets:
+  redis_password: { file: ./secrets/redis_password }
+  database_password: { file: ./secrets/database_password }
+  database_root_password: { file: ./secrets/database_root_password }
+  network_secret: { file: ./secrets/network_secret }
+  metrics_token: { file: ./secrets/metrics_token }
+
+volumes:
+  redis:
+  mariadb:
+  caddy-data:
+  caddy-config:

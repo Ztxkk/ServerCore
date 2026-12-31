@@ -1,0 +1,28 @@
+# Backends for development and tests on your own computer. The passwords are public, so the ports stay on loopback.
+#   docker compose -f deploy/compose.dev.yml up -d                        Redis and MariaDB
+#   docker compose -f deploy/compose.dev.yml --profile postgresql up -d   also PostgreSQL
+name: servercore-dev
+
+services:
+  redis:
+    image: redis:8
+    command: ["redis-server", "--requirepass", "servercore", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+
+  mariadb:
+    image: mariadb:11.8
+    environment:
+      MARIADB_ROOT_PASSWORD: servercore
+      MARIADB_DATABASE: servercore
+      MARIADB_USER: servercore
+      MARIADB_PASSWORD: servercore
+    ports: ["127.0.0.1:3306:3306"]
+
+  postgresql:
+    image: postgres:17
+    profiles: [postgresql]
+    environment:
+      POSTGRES_DB: servercore
+      POSTGRES_USER: servercore
+      POSTGRES_PASSWORD: servercore
+    ports: ["127.0.0.1:5432:5432"]

@@ -1,0 +1,400 @@
+public final record dev.servercore.api.ApiVersion
+    public boolean dev.servercore.api.ApiVersion.supports(dev.servercore.api.ApiVersion)
+    public dev.servercore.api.ApiVersion(int,int)
+    public final boolean dev.servercore.api.ApiVersion.equals(java.lang.Object)
+    public final int dev.servercore.api.ApiVersion.hashCode()
+    public int dev.servercore.api.ApiVersion.major()
+    public int dev.servercore.api.ApiVersion.minor()
+    public java.lang.String dev.servercore.api.ApiVersion.toString()
+    public static final dev.servercore.api.ApiVersion dev.servercore.api.ApiVersion.CURRENT
+public final enum dev.servercore.api.ErrorCode
+    public static dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.valueOf(java.lang.String)
+    public static dev.servercore.api.ErrorCode[] dev.servercore.api.ErrorCode.values()
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.CLOSED
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.CONFLICT
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.INTERNAL
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.INVALID
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.NOT_FOUND
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.OVERLOADED
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.TIMEOUT
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.UNAUTHORIZED
+    public static final dev.servercore.api.ErrorCode dev.servercore.api.ErrorCode.UNAVAILABLE
+public final record dev.servercore.api.HealthReport
+    public boolean dev.servercore.api.HealthReport.healthy()
+    public dev.servercore.api.HealthReport(java.util.Map<java.lang.String, dev.servercore.api.HealthReport$Component>)
+    public final boolean dev.servercore.api.HealthReport.equals(java.lang.Object)
+    public final int dev.servercore.api.HealthReport.hashCode()
+    public final java.lang.String dev.servercore.api.HealthReport.toString()
+    public java.util.Map<java.lang.String, dev.servercore.api.HealthReport$Component> dev.servercore.api.HealthReport.components()
+public static final record dev.servercore.api.HealthReport$Component
+    public boolean dev.servercore.api.HealthReport$Component.healthy()
+    public dev.servercore.api.HealthReport$Component(boolean,java.time.Duration,java.lang.String)
+    public final boolean dev.servercore.api.HealthReport$Component.equals(java.lang.Object)
+    public final int dev.servercore.api.HealthReport$Component.hashCode()
+    public final java.lang.String dev.servercore.api.HealthReport$Component.toString()
+    public java.lang.String dev.servercore.api.HealthReport$Component.detail()
+    public java.time.Duration dev.servercore.api.HealthReport$Component.latency()
+public abstract interface dev.servercore.api.Registration
+    public abstract void dev.servercore.api.Registration.close()
+public final class dev.servercore.api.ServerCore
+    public static dev.servercore.api.Registration dev.servercore.api.ServerCore.install(dev.servercore.api.ServerCoreApi)
+    public static dev.servercore.api.ServerCoreApi dev.servercore.api.ServerCore.api()
+    public static dev.servercore.api.messaging.Messaging dev.servercore.api.ServerCore.messaging()
+public abstract interface dev.servercore.api.ServerCoreApi
+    public abstract dev.servercore.api.ApiVersion dev.servercore.api.ServerCoreApi.version()
+    public abstract dev.servercore.api.events.Events dev.servercore.api.ServerCoreApi.events()
+    public abstract dev.servercore.api.extensions.Extensions dev.servercore.api.ServerCoreApi.extensions()
+    public abstract dev.servercore.api.messaging.Messaging dev.servercore.api.ServerCoreApi.messaging()
+    public abstract dev.servercore.api.players.Players dev.servercore.api.ServerCoreApi.players()
+    public abstract dev.servercore.api.scheduler.PlatformScheduler dev.servercore.api.ServerCoreApi.scheduler()
+    public abstract dev.servercore.api.servers.Servers dev.servercore.api.ServerCoreApi.servers()
+    public abstract dev.servercore.api.storage.Storage dev.servercore.api.ServerCoreApi.storage()
+    public abstract java.util.concurrent.CompletableFuture<dev.servercore.api.HealthReport> dev.servercore.api.ServerCoreApi.health()
+public final class dev.servercore.api.ServerCoreException
+    public dev.servercore.api.ErrorCode dev.servercore.api.ServerCoreException.code()
+    public dev.servercore.api.ServerCoreException(dev.servercore.api.ErrorCode,java.lang.String)
+    public dev.servercore.api.ServerCoreException(dev.servercore.api.ErrorCode,java.lang.String,java.lang.Throwable)
+    public java.lang.String dev.servercore.api.ServerCoreException.toString()
+public final record dev.servercore.api.events.EventContext
+    public boolean dev.servercore.api.events.EventContext.remote()
+    public dev.servercore.api.events.EventContext(java.lang.String,boolean,java.util.UUID)
+    public final boolean dev.servercore.api.events.EventContext.equals(java.lang.Object)
+    public final int dev.servercore.api.events.EventContext.hashCode()
+    public final java.lang.String dev.servercore.api.events.EventContext.toString()
+    public java.lang.String dev.servercore.api.events.EventContext.source()
+    public java.util.UUID dev.servercore.api.events.EventContext.eventId()
+public abstract interface dev.servercore.api.events.EventListener<E extends dev.servercore.api.events.ServerCoreEvent>
+    public abstract void dev.servercore.api.events.EventListener.onEvent(E,dev.servercore.api.events.EventContext) throws java.lang.Exception
+public final enum dev.servercore.api.events.EventPriority
+    public static dev.servercore.api.events.EventPriority dev.servercore.api.events.EventPriority.valueOf(java.lang.String)
+    public static dev.servercore.api.events.EventPriority[] dev.servercore.api.events.EventPriority.values()
+    public static final dev.servercore.api.events.EventPriority dev.servercore.api.events.EventPriority.EARLY
+    public static final dev.servercore.api.events.EventPriority dev.servercore.api.events.EventPriority.LATE
+    public static final dev.servercore.api.events.EventPriority dev.servercore.api.events.EventPriority.NORMAL
+public abstract interface dev.servercore.api.events.Events
+    public abstract <E extends dev.servercore.api.events.ServerCoreEvent> dev.servercore.api.Registration dev.servercore.api.events.Events.subscribe(java.lang.Class<E>,dev.servercore.api.events.EventPriority,dev.servercore.api.events.EventListener<? super E>)
+    public abstract dev.servercore.api.messaging.Subscription dev.servercore.api.events.Events.register(dev.servercore.api.events.NetworkEventType<?>)
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.events.Events.broadcast(dev.servercore.api.events.NetworkEvent)
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.events.Events.publish(dev.servercore.api.events.ServerCoreEvent)
+    public default <E extends dev.servercore.api.events.ServerCoreEvent> dev.servercore.api.Registration dev.servercore.api.events.Events.subscribe(java.lang.Class<E>,dev.servercore.api.events.EventListener<? super E>)
+public abstract interface dev.servercore.api.events.NetworkEvent
+public final record dev.servercore.api.events.NetworkEventType<E extends dev.servercore.api.events.NetworkEvent>
+    public dev.servercore.api.events.NetworkEventType(java.lang.String,int,java.lang.Class<E>,dev.servercore.api.messaging.Delivery)
+    public dev.servercore.api.messaging.Delivery dev.servercore.api.events.NetworkEventType.delivery()
+    public final boolean dev.servercore.api.events.NetworkEventType.equals(java.lang.Object)
+    public final int dev.servercore.api.events.NetworkEventType.hashCode()
+    public final java.lang.String dev.servercore.api.events.NetworkEventType.toString()
+    public int dev.servercore.api.events.NetworkEventType.version()
+    public java.lang.Class<E> dev.servercore.api.events.NetworkEventType.type()
+    public java.lang.String dev.servercore.api.events.NetworkEventType.name()
+public abstract interface dev.servercore.api.events.ServerCoreEvent
+public abstract interface dev.servercore.api.extensions.ExtensionContext
+    public abstract <C extends java.lang.AutoCloseable> C dev.servercore.api.extensions.ExtensionContext.own(C)
+    public abstract dev.servercore.api.ServerCoreApi dev.servercore.api.extensions.ExtensionContext.api()
+    public abstract dev.servercore.api.events.Events dev.servercore.api.extensions.ExtensionContext.events()
+    public abstract dev.servercore.api.messaging.Messaging dev.servercore.api.extensions.ExtensionContext.messaging()
+    public abstract java.lang.System$Logger dev.servercore.api.extensions.ExtensionContext.logger()
+    public abstract java.nio.file.Path dev.servercore.api.extensions.ExtensionContext.dataDirectory()
+public final record dev.servercore.api.extensions.ExtensionDescriptor
+    public dev.servercore.api.ApiVersion dev.servercore.api.extensions.ExtensionDescriptor.apiVersion()
+    public dev.servercore.api.extensions.ExtensionDescriptor(java.lang.String,java.lang.String,dev.servercore.api.ApiVersion,java.util.List<java.lang.String>)
+    public final boolean dev.servercore.api.extensions.ExtensionDescriptor.equals(java.lang.Object)
+    public final int dev.servercore.api.extensions.ExtensionDescriptor.hashCode()
+    public final java.lang.String dev.servercore.api.extensions.ExtensionDescriptor.toString()
+    public java.lang.String dev.servercore.api.extensions.ExtensionDescriptor.id()
+    public java.lang.String dev.servercore.api.extensions.ExtensionDescriptor.version()
+    public java.util.List<java.lang.String> dev.servercore.api.extensions.ExtensionDescriptor.dependencies()
+public abstract interface dev.servercore.api.extensions.Extensions
+    public abstract dev.servercore.api.Registration dev.servercore.api.extensions.Extensions.register(dev.servercore.api.extensions.ServerCoreExtension)
+    public abstract java.util.List<dev.servercore.api.extensions.ExtensionDescriptor> dev.servercore.api.extensions.Extensions.enabled()
+public abstract interface dev.servercore.api.extensions.ServerCoreExtension
+    public abstract dev.servercore.api.extensions.ExtensionDescriptor dev.servercore.api.extensions.ServerCoreExtension.descriptor()
+    public abstract void dev.servercore.api.extensions.ServerCoreExtension.onEnable(dev.servercore.api.extensions.ExtensionContext) throws java.lang.Exception
+    public default java.util.List<dev.servercore.api.storage.StorageProvider> dev.servercore.api.extensions.ServerCoreExtension.onLoad()
+    public default void dev.servercore.api.extensions.ServerCoreExtension.onDisable() throws java.lang.Exception
+public final enum dev.servercore.api.messaging.Delivery
+    public static dev.servercore.api.messaging.Delivery dev.servercore.api.messaging.Delivery.valueOf(java.lang.String)
+    public static dev.servercore.api.messaging.Delivery[] dev.servercore.api.messaging.Delivery.values()
+    public static final dev.servercore.api.messaging.Delivery dev.servercore.api.messaging.Delivery.DURABLE
+    public static final dev.servercore.api.messaging.Delivery dev.servercore.api.messaging.Delivery.TRANSIENT
+public final class dev.servercore.api.messaging.MessageChannel<T>
+    public dev.servercore.api.messaging.Delivery dev.servercore.api.messaging.MessageChannel.delivery()
+    public dev.servercore.api.messaging.MessageChannel<T> dev.servercore.api.messaging.MessageChannel.durable()
+    public dev.servercore.api.messaging.MessageChannel<T> dev.servercore.api.messaging.MessageChannel.withCodec(dev.servercore.api.messaging.MessageCodec<T>)
+    public dev.servercore.api.messaging.MessageChannel<T> dev.servercore.api.messaging.MessageChannel.withVersion(int)
+    public int dev.servercore.api.messaging.MessageChannel.version()
+    public java.lang.Class<T> dev.servercore.api.messaging.MessageChannel.type()
+    public java.lang.String dev.servercore.api.messaging.MessageChannel.name()
+    public java.lang.String dev.servercore.api.messaging.MessageChannel.toString()
+    public java.util.Optional<dev.servercore.api.messaging.MessageCodec<T>> dev.servercore.api.messaging.MessageChannel.codec()
+    public static <T> dev.servercore.api.messaging.MessageChannel<T> dev.servercore.api.messaging.MessageChannel.of(java.lang.String,java.lang.Class<T>)
+public abstract interface dev.servercore.api.messaging.MessageCodec<T>
+    public abstract T dev.servercore.api.messaging.MessageCodec.decode(byte[],int) throws java.lang.Exception
+    public abstract byte[] dev.servercore.api.messaging.MessageCodec.encode(T) throws java.lang.Exception
+public abstract interface dev.servercore.api.messaging.Messaging
+    public abstract <T> dev.servercore.api.messaging.Subscription dev.servercore.api.messaging.Messaging.subscribeAsync(dev.servercore.api.messaging.MessageChannel<T>,dev.servercore.api.messaging.SubscribeOptions,java.util.function.Function<dev.servercore.api.messaging.ReceivedMessage<T>, ? extends java.util.concurrent.CompletionStage<?>>)
+    public abstract <T> java.util.concurrent.CompletableFuture<dev.servercore.api.messaging.PublishReceipt> dev.servercore.api.messaging.Messaging.publish(dev.servercore.api.messaging.MessageChannel<T>,T)
+    public abstract <T> java.util.concurrent.CompletableFuture<dev.servercore.api.messaging.PublishReceipt> dev.servercore.api.messaging.Messaging.publishTo(java.lang.String,dev.servercore.api.messaging.MessageChannel<T>,T)
+    public abstract dev.servercore.api.Registration dev.servercore.api.messaging.Messaging.register(dev.servercore.api.messaging.MessageChannel<?>)
+    public abstract java.util.concurrent.CompletableFuture<dev.servercore.api.messaging.PublishReceipt> dev.servercore.api.messaging.Messaging.publish(java.lang.String,java.lang.Object)
+    public default <T> dev.servercore.api.messaging.Subscription dev.servercore.api.messaging.Messaging.subscribe(dev.servercore.api.messaging.MessageChannel<T>,dev.servercore.api.messaging.SubscribeOptions,java.util.function.Consumer<dev.servercore.api.messaging.ReceivedMessage<T>>)
+    public default <T> dev.servercore.api.messaging.Subscription dev.servercore.api.messaging.Messaging.subscribe(dev.servercore.api.messaging.MessageChannel<T>,java.util.function.Consumer<dev.servercore.api.messaging.ReceivedMessage<T>>)
+public final record dev.servercore.api.messaging.PublishReceipt
+    public dev.servercore.api.messaging.PublishReceipt(java.util.UUID,long)
+    public final boolean dev.servercore.api.messaging.PublishReceipt.equals(java.lang.Object)
+    public final int dev.servercore.api.messaging.PublishReceipt.hashCode()
+    public final java.lang.String dev.servercore.api.messaging.PublishReceipt.toString()
+    public java.util.UUID dev.servercore.api.messaging.PublishReceipt.messageId()
+    public long dev.servercore.api.messaging.PublishReceipt.receivers()
+public final record dev.servercore.api.messaging.ReceivedMessage<T>
+    public T dev.servercore.api.messaging.ReceivedMessage.payload()
+    public dev.servercore.api.messaging.ReceivedMessage(java.lang.String,java.util.UUID,java.lang.String,java.time.Instant,T,int)
+    public final boolean dev.servercore.api.messaging.ReceivedMessage.equals(java.lang.Object)
+    public final int dev.servercore.api.messaging.ReceivedMessage.hashCode()
+    public final java.lang.String dev.servercore.api.messaging.ReceivedMessage.toString()
+    public int dev.servercore.api.messaging.ReceivedMessage.attempt()
+    public java.lang.String dev.servercore.api.messaging.ReceivedMessage.channel()
+    public java.lang.String dev.servercore.api.messaging.ReceivedMessage.source()
+    public java.time.Instant dev.servercore.api.messaging.ReceivedMessage.sentAt()
+    public java.util.UUID dev.servercore.api.messaging.ReceivedMessage.id()
+public final record dev.servercore.api.messaging.RetryPolicy
+    public dev.servercore.api.messaging.RetryPolicy(int,java.time.Duration,java.time.Duration)
+    public final boolean dev.servercore.api.messaging.RetryPolicy.equals(java.lang.Object)
+    public final int dev.servercore.api.messaging.RetryPolicy.hashCode()
+    public final java.lang.String dev.servercore.api.messaging.RetryPolicy.toString()
+    public int dev.servercore.api.messaging.RetryPolicy.maxAttempts()
+    public java.time.Duration dev.servercore.api.messaging.RetryPolicy.backoffAfter(int)
+    public java.time.Duration dev.servercore.api.messaging.RetryPolicy.initialBackoff()
+    public java.time.Duration dev.servercore.api.messaging.RetryPolicy.maxBackoff()
+    public static final dev.servercore.api.messaging.RetryPolicy dev.servercore.api.messaging.RetryPolicy.DEFAULT
+    public static final dev.servercore.api.messaging.RetryPolicy dev.servercore.api.messaging.RetryPolicy.NONE
+public final record dev.servercore.api.messaging.SubscribeOptions
+    public boolean dev.servercore.api.messaging.SubscribeOptions.receiveOwn()
+    public dev.servercore.api.messaging.RetryPolicy dev.servercore.api.messaging.SubscribeOptions.retry()
+    public dev.servercore.api.messaging.SubscribeOptions dev.servercore.api.messaging.SubscribeOptions.withReceiveOwn(boolean)
+    public dev.servercore.api.messaging.SubscribeOptions dev.servercore.api.messaging.SubscribeOptions.withRetry(dev.servercore.api.messaging.RetryPolicy)
+    public dev.servercore.api.messaging.SubscribeOptions(java.util.Optional<java.lang.String>,dev.servercore.api.messaging.RetryPolicy,boolean)
+    public final boolean dev.servercore.api.messaging.SubscribeOptions.equals(java.lang.Object)
+    public final int dev.servercore.api.messaging.SubscribeOptions.hashCode()
+    public final java.lang.String dev.servercore.api.messaging.SubscribeOptions.toString()
+    public java.util.Optional<java.lang.String> dev.servercore.api.messaging.SubscribeOptions.group()
+    public static dev.servercore.api.messaging.SubscribeOptions dev.servercore.api.messaging.SubscribeOptions.sharedGroup(java.lang.String)
+    public static final dev.servercore.api.messaging.SubscribeOptions dev.servercore.api.messaging.SubscribeOptions.DEFAULT
+public abstract interface dev.servercore.api.messaging.Subscription
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.messaging.Subscription.ready()
+public abstract interface dev.servercore.api.players.PlayerData
+    public abstract <T> java.util.concurrent.CompletableFuture<dev.servercore.api.players.PlayerDataEntry<T>> dev.servercore.api.players.PlayerData.compareAndSet(java.util.UUID,dev.servercore.api.players.PlayerDataKey<T>,long,T)
+    public abstract <T> java.util.concurrent.CompletableFuture<java.util.Optional<dev.servercore.api.players.PlayerDataEntry<T>>> dev.servercore.api.players.PlayerData.get(java.util.UUID,dev.servercore.api.players.PlayerDataKey<T>)
+    public abstract <T> java.util.concurrent.CompletableFuture<java.util.Optional<dev.servercore.api.players.PlayerDataEntry<T>>> dev.servercore.api.players.PlayerData.update(java.util.UUID,dev.servercore.api.players.PlayerDataKey<T>,java.util.function.UnaryOperator<java.util.Optional<T>>)
+    public default <T> java.util.concurrent.CompletableFuture<dev.servercore.api.players.PlayerDataEntry<T>> dev.servercore.api.players.PlayerData.set(java.util.UUID,dev.servercore.api.players.PlayerDataKey<T>,T)
+    public default java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.players.PlayerData.remove(java.util.UUID,dev.servercore.api.players.PlayerDataKey<?>)
+public final record dev.servercore.api.players.PlayerDataChangedEvent
+    public boolean dev.servercore.api.players.PlayerDataChangedEvent.concerns(dev.servercore.api.players.PlayerDataKey<?>)
+    public dev.servercore.api.players.PlayerDataChangedEvent(java.util.UUID,dev.servercore.api.players.PlayerDataKey$Scope,java.lang.String,java.lang.String,long)
+    public dev.servercore.api.players.PlayerDataKey$Scope dev.servercore.api.players.PlayerDataChangedEvent.scope()
+    public final boolean dev.servercore.api.players.PlayerDataChangedEvent.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerDataChangedEvent.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerDataChangedEvent.toString()
+    public java.lang.String dev.servercore.api.players.PlayerDataChangedEvent.name()
+    public java.lang.String dev.servercore.api.players.PlayerDataChangedEvent.namespace()
+    public java.util.UUID dev.servercore.api.players.PlayerDataChangedEvent.uuid()
+    public long dev.servercore.api.players.PlayerDataChangedEvent.revision()
+public final record dev.servercore.api.players.PlayerDataEntry<T>
+    public T dev.servercore.api.players.PlayerDataEntry.value()
+    public dev.servercore.api.players.PlayerDataEntry(T,long)
+    public final boolean dev.servercore.api.players.PlayerDataEntry.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerDataEntry.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerDataEntry.toString()
+    public long dev.servercore.api.players.PlayerDataEntry.revision()
+public final record dev.servercore.api.players.PlayerDataKey<T>
+    public dev.servercore.api.players.PlayerDataKey$Scope dev.servercore.api.players.PlayerDataKey.scope()
+    public dev.servercore.api.players.PlayerDataKey(dev.servercore.api.players.PlayerDataKey$Scope,java.lang.String,java.lang.String,java.lang.Class<T>)
+    public final boolean dev.servercore.api.players.PlayerDataKey.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerDataKey.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerDataKey.toString()
+    public java.lang.Class<T> dev.servercore.api.players.PlayerDataKey.type()
+    public java.lang.String dev.servercore.api.players.PlayerDataKey.name()
+    public java.lang.String dev.servercore.api.players.PlayerDataKey.namespace()
+    public static <T> dev.servercore.api.players.PlayerDataKey<T> dev.servercore.api.players.PlayerDataKey.metadata(java.lang.String,java.lang.String,java.lang.Class<T>)
+    public static <T> dev.servercore.api.players.PlayerDataKey<T> dev.servercore.api.players.PlayerDataKey.preference(java.lang.String,java.lang.String,java.lang.Class<T>)
+public static final enum dev.servercore.api.players.PlayerDataKey$Scope
+    public static dev.servercore.api.players.PlayerDataKey$Scope dev.servercore.api.players.PlayerDataKey$Scope.valueOf(java.lang.String)
+    public static dev.servercore.api.players.PlayerDataKey$Scope[] dev.servercore.api.players.PlayerDataKey$Scope.values()
+    public static final dev.servercore.api.players.PlayerDataKey$Scope dev.servercore.api.players.PlayerDataKey$Scope.METADATA
+    public static final dev.servercore.api.players.PlayerDataKey$Scope dev.servercore.api.players.PlayerDataKey$Scope.PREFERENCE
+public abstract interface dev.servercore.api.players.PlayerDataProvider
+    public abstract boolean dev.servercore.api.players.PlayerDataProvider.save(java.util.UUID,dev.servercore.api.players.PlayerDataKey<?>,long,java.util.Optional<java.lang.String>) throws java.lang.Exception
+    public abstract java.util.Optional<dev.servercore.api.players.PlayerDataProvider$Stored> dev.servercore.api.players.PlayerDataProvider.load(java.util.UUID,dev.servercore.api.players.PlayerDataKey<?>) throws java.lang.Exception
+public static final record dev.servercore.api.players.PlayerDataProvider$Stored
+    public dev.servercore.api.players.PlayerDataProvider$Stored(java.util.Optional<java.lang.String>,long)
+    public final boolean dev.servercore.api.players.PlayerDataProvider$Stored.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerDataProvider$Stored.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerDataProvider$Stored.toString()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerDataProvider$Stored.json()
+    public long dev.servercore.api.players.PlayerDataProvider$Stored.revision()
+public final record dev.servercore.api.players.PlayerHistoryEntry
+    public dev.servercore.api.players.PlayerHistoryEntry(java.util.UUID,java.lang.String,java.util.Optional<java.lang.String>,java.util.Optional<java.lang.String>,java.time.Instant,java.util.Optional<java.time.Instant>)
+    public final boolean dev.servercore.api.players.PlayerHistoryEntry.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerHistoryEntry.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerHistoryEntry.toString()
+    public java.lang.String dev.servercore.api.players.PlayerHistoryEntry.name()
+    public java.time.Instant dev.servercore.api.players.PlayerHistoryEntry.connectedAt()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerHistoryEntry.lastServer()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerHistoryEntry.proxy()
+    public java.util.Optional<java.time.Instant> dev.servercore.api.players.PlayerHistoryEntry.endedAt()
+    public java.util.UUID dev.servercore.api.players.PlayerHistoryEntry.sessionId()
+public final record dev.servercore.api.players.PlayerProfile
+    public dev.servercore.api.players.PlayerProfile(java.util.UUID,java.lang.String,java.time.Instant,java.time.Instant,java.util.Optional<java.lang.String>)
+    public final boolean dev.servercore.api.players.PlayerProfile.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerProfile.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerProfile.toString()
+    public java.lang.String dev.servercore.api.players.PlayerProfile.name()
+    public java.time.Instant dev.servercore.api.players.PlayerProfile.firstSeen()
+    public java.time.Instant dev.servercore.api.players.PlayerProfile.lastSeen()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerProfile.lastServer()
+    public java.util.UUID dev.servercore.api.players.PlayerProfile.uuid()
+public final record dev.servercore.api.players.PlayerSession
+    public dev.servercore.api.players.PlayerSession(java.util.UUID,java.util.UUID,java.lang.String,java.util.Optional<java.lang.String>,java.util.Optional<java.lang.String>,java.time.Instant)
+    public final boolean dev.servercore.api.players.PlayerSession.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerSession.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerSession.toString()
+    public java.lang.String dev.servercore.api.players.PlayerSession.name()
+    public java.time.Instant dev.servercore.api.players.PlayerSession.connectedAt()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerSession.proxy()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerSession.server()
+    public java.util.UUID dev.servercore.api.players.PlayerSession.id()
+    public java.util.UUID dev.servercore.api.players.PlayerSession.uuid()
+public final record dev.servercore.api.players.PlayerSessionEvent
+    public dev.servercore.api.players.PlayerSession dev.servercore.api.players.PlayerSessionEvent.session()
+    public dev.servercore.api.players.PlayerSessionEvent$Change dev.servercore.api.players.PlayerSessionEvent.change()
+    public dev.servercore.api.players.PlayerSessionEvent(dev.servercore.api.players.PlayerSessionEvent$Change,dev.servercore.api.players.PlayerSession,java.util.Optional<java.lang.String>)
+    public final boolean dev.servercore.api.players.PlayerSessionEvent.equals(java.lang.Object)
+    public final int dev.servercore.api.players.PlayerSessionEvent.hashCode()
+    public final java.lang.String dev.servercore.api.players.PlayerSessionEvent.toString()
+    public java.util.Optional<java.lang.String> dev.servercore.api.players.PlayerSessionEvent.previousServer()
+public static final enum dev.servercore.api.players.PlayerSessionEvent$Change
+    public static dev.servercore.api.players.PlayerSessionEvent$Change dev.servercore.api.players.PlayerSessionEvent$Change.valueOf(java.lang.String)
+    public static dev.servercore.api.players.PlayerSessionEvent$Change[] dev.servercore.api.players.PlayerSessionEvent$Change.values()
+    public static final dev.servercore.api.players.PlayerSessionEvent$Change dev.servercore.api.players.PlayerSessionEvent$Change.CONNECTED
+    public static final dev.servercore.api.players.PlayerSessionEvent$Change dev.servercore.api.players.PlayerSessionEvent$Change.DISCONNECTED
+    public static final dev.servercore.api.players.PlayerSessionEvent$Change dev.servercore.api.players.PlayerSessionEvent$Change.SWITCHED_SERVER
+public abstract interface dev.servercore.api.players.PlayerStatistics
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.players.PlayerStatistics.increment(java.util.UUID,java.lang.String,long)
+    public abstract java.util.concurrent.CompletableFuture<java.util.Map<java.lang.String, java.lang.Long>> dev.servercore.api.players.PlayerStatistics.get(java.util.UUID)
+public abstract interface dev.servercore.api.players.Players
+    public abstract dev.servercore.api.Registration dev.servercore.api.players.Players.registerDataProvider(java.lang.String,dev.servercore.api.players.PlayerDataProvider)
+    public abstract dev.servercore.api.players.PlayerData dev.servercore.api.players.Players.data()
+    public abstract dev.servercore.api.players.PlayerStatistics dev.servercore.api.players.Players.statistics()
+    public abstract java.util.concurrent.CompletableFuture<java.util.List<dev.servercore.api.players.PlayerHistoryEntry>> dev.servercore.api.players.Players.getHistory(java.util.UUID,int)
+    public abstract java.util.concurrent.CompletableFuture<java.util.Optional<dev.servercore.api.players.PlayerProfile>> dev.servercore.api.players.Players.findByName(java.lang.String)
+    public abstract java.util.concurrent.CompletableFuture<java.util.Optional<dev.servercore.api.players.PlayerProfile>> dev.servercore.api.players.Players.getPlayer(java.util.UUID)
+    public abstract java.util.concurrent.CompletableFuture<java.util.Optional<dev.servercore.api.players.PlayerSession>> dev.servercore.api.players.Players.getSession(java.util.UUID)
+public abstract interface dev.servercore.api.scheduler.PlatformScheduler
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runAsync(java.lang.Runnable)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runAsyncLater(java.lang.Runnable,java.time.Duration)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runAsyncRepeating(java.lang.Runnable,java.time.Duration,java.time.Duration)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runGlobal(java.lang.Runnable)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runGlobalLater(java.lang.Runnable,java.time.Duration)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.PlatformScheduler.runGlobalRepeating(java.lang.Runnable,java.time.Duration,java.time.Duration)
+public abstract interface dev.servercore.api.scheduler.RegionScheduler<L,E>
+    public abstract boolean dev.servercore.api.scheduler.RegionScheduler.ownsEntity(E)
+    public abstract boolean dev.servercore.api.scheduler.RegionScheduler.ownsLocation(L)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.RegionScheduler.runAtEntity(E,java.lang.Runnable,java.lang.Runnable)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.RegionScheduler.runAtEntityLater(E,java.lang.Runnable,java.lang.Runnable,java.time.Duration)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.RegionScheduler.runAtLocation(L,java.lang.Runnable)
+    public abstract dev.servercore.api.Registration dev.servercore.api.scheduler.RegionScheduler.runAtLocationLater(L,java.lang.Runnable,java.time.Duration)
+public final enum dev.servercore.api.servers.PlatformType
+    public boolean dev.servercore.api.servers.PlatformType.isBackend()
+    public boolean dev.servercore.api.servers.PlatformType.isProxy()
+    public static dev.servercore.api.servers.PlatformType dev.servercore.api.servers.PlatformType.valueOf(java.lang.String)
+    public static dev.servercore.api.servers.PlatformType[] dev.servercore.api.servers.PlatformType.values()
+    public static final dev.servercore.api.servers.PlatformType dev.servercore.api.servers.PlatformType.FOLIA
+    public static final dev.servercore.api.servers.PlatformType dev.servercore.api.servers.PlatformType.PAPER
+    public static final dev.servercore.api.servers.PlatformType dev.servercore.api.servers.PlatformType.STANDALONE
+    public static final dev.servercore.api.servers.PlatformType dev.servercore.api.servers.PlatformType.VELOCITY
+public final record dev.servercore.api.servers.ServerInfo
+    public boolean dev.servercore.api.servers.ServerInfo.isJoinable()
+    public boolean dev.servercore.api.servers.ServerInfo.maintenance()
+    public dev.servercore.api.servers.PlatformType dev.servercore.api.servers.ServerInfo.platform()
+    public dev.servercore.api.servers.ServerInfo(java.lang.String,java.lang.String,dev.servercore.api.servers.PlatformType,dev.servercore.api.servers.ServerStatus,boolean,int,int,java.util.Optional<java.lang.String>,java.time.Instant,java.time.Instant,java.util.Map<java.lang.String, java.lang.String>,java.util.Map<java.lang.String, java.lang.Double>)
+    public dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerInfo.status()
+    public double dev.servercore.api.servers.ServerInfo.load()
+    public final boolean dev.servercore.api.servers.ServerInfo.equals(java.lang.Object)
+    public final int dev.servercore.api.servers.ServerInfo.hashCode()
+    public final java.lang.String dev.servercore.api.servers.ServerInfo.toString()
+    public int dev.servercore.api.servers.ServerInfo.maxPlayers()
+    public int dev.servercore.api.servers.ServerInfo.playerCount()
+    public java.lang.String dev.servercore.api.servers.ServerInfo.id()
+    public java.lang.String dev.servercore.api.servers.ServerInfo.name()
+    public java.time.Instant dev.servercore.api.servers.ServerInfo.lastHeartbeat()
+    public java.time.Instant dev.servercore.api.servers.ServerInfo.startedAt()
+    public java.util.Map<java.lang.String, java.lang.Double> dev.servercore.api.servers.ServerInfo.metrics()
+    public java.util.Map<java.lang.String, java.lang.String> dev.servercore.api.servers.ServerInfo.metadata()
+    public java.util.Optional<java.lang.String> dev.servercore.api.servers.ServerInfo.address()
+public final enum dev.servercore.api.servers.ServerStatus
+    public boolean dev.servercore.api.servers.ServerStatus.isAlive()
+    public static dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.valueOf(java.lang.String)
+    public static dev.servercore.api.servers.ServerStatus[] dev.servercore.api.servers.ServerStatus.values()
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.MAINTENANCE
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.OFFLINE
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.ONLINE
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.STARTING
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.STOPPING
+    public static final dev.servercore.api.servers.ServerStatus dev.servercore.api.servers.ServerStatus.UNAVAILABLE
+public final record dev.servercore.api.servers.ServerStatusChangedEvent
+    public dev.servercore.api.servers.ServerInfo dev.servercore.api.servers.ServerStatusChangedEvent.server()
+    public dev.servercore.api.servers.ServerStatusChangedEvent(dev.servercore.api.servers.ServerInfo,java.util.Optional<dev.servercore.api.servers.ServerStatus>)
+    public final boolean dev.servercore.api.servers.ServerStatusChangedEvent.equals(java.lang.Object)
+    public final int dev.servercore.api.servers.ServerStatusChangedEvent.hashCode()
+    public final java.lang.String dev.servercore.api.servers.ServerStatusChangedEvent.toString()
+    public java.util.Optional<dev.servercore.api.servers.ServerStatus> dev.servercore.api.servers.ServerStatusChangedEvent.previous()
+public abstract interface dev.servercore.api.servers.Servers
+    public abstract dev.servercore.api.servers.ServerInfo dev.servercore.api.servers.Servers.self()
+    public abstract java.util.List<dev.servercore.api.servers.ServerInfo> dev.servercore.api.servers.Servers.getServers()
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.servercore.api.servers.Servers.setMaintenance(java.lang.String,boolean)
+    public abstract java.util.concurrent.CompletableFuture<java.util.Collection<dev.servercore.api.servers.ServerInfo>> dev.servercore.api.servers.Servers.refresh()
+    public abstract void dev.servercore.api.servers.Servers.setMetadata(java.lang.String,java.lang.String)
+    public default java.util.List<dev.servercore.api.servers.ServerInfo> dev.servercore.api.servers.Servers.getOnlineServers()
+    public default java.util.Optional<dev.servercore.api.servers.ServerInfo> dev.servercore.api.servers.Servers.findLeastLoaded(java.util.function.Predicate<dev.servercore.api.servers.ServerInfo>)
+    public default java.util.Optional<dev.servercore.api.servers.ServerInfo> dev.servercore.api.servers.Servers.getServer(java.lang.String)
+public final record dev.servercore.api.storage.Migration
+    public dev.servercore.api.storage.Migration(int,java.lang.String,java.util.function.Function<dev.servercore.api.storage.SqlDialect, java.util.List<java.lang.String>>)
+    public final boolean dev.servercore.api.storage.Migration.equals(java.lang.Object)
+    public final int dev.servercore.api.storage.Migration.hashCode()
+    public final java.lang.String dev.servercore.api.storage.Migration.toString()
+    public int dev.servercore.api.storage.Migration.version()
+    public java.lang.String dev.servercore.api.storage.Migration.description()
+    public java.util.function.Function<dev.servercore.api.storage.SqlDialect, java.util.List<java.lang.String>> dev.servercore.api.storage.Migration.statements()
+    public static dev.servercore.api.storage.Migration dev.servercore.api.storage.Migration.of(int,java.lang.String,java.lang.String...)
+public abstract interface dev.servercore.api.storage.SqlDialect
+    public abstract java.lang.String dev.servercore.api.storage.SqlDialect.id()
+    public abstract java.lang.String dev.servercore.api.storage.SqlDialect.longText()
+    public abstract java.lang.String dev.servercore.api.storage.SqlDialect.upsert(java.lang.String,java.util.List<java.lang.String>,java.util.List<java.lang.String>,java.util.List<java.lang.String>,java.util.List<java.lang.String>)
+    public abstract void dev.servercore.api.storage.SqlDialect.lock(java.sql.Connection,java.lang.String) throws java.sql.SQLException
+    public abstract void dev.servercore.api.storage.SqlDialect.unlock(java.sql.Connection,java.lang.String) throws java.sql.SQLException
+public abstract interface dev.servercore.api.storage.SqlFunction<R>
+    public abstract R dev.servercore.api.storage.SqlFunction.apply(java.sql.Connection) throws java.sql.SQLException
+public abstract interface dev.servercore.api.storage.Storage
+    public abstract <R> java.util.concurrent.CompletableFuture<R> dev.servercore.api.storage.Storage.query(dev.servercore.api.storage.SqlFunction<R>)
+    public abstract <R> java.util.concurrent.CompletableFuture<R> dev.servercore.api.storage.Storage.transaction(dev.servercore.api.storage.SqlFunction<R>)
+    public abstract dev.servercore.api.storage.SqlDialect dev.servercore.api.storage.Storage.dialect()
+    public abstract java.util.concurrent.CompletableFuture<java.lang.Integer> dev.servercore.api.storage.Storage.migrate(java.lang.String,java.util.List<dev.servercore.api.storage.Migration>)
+public abstract interface dev.servercore.api.storage.StorageProvider
+    public abstract dev.servercore.api.storage.SqlDialect dev.servercore.api.storage.StorageProvider.dialect()
+    public abstract java.lang.String dev.servercore.api.storage.StorageProvider.id()
+    public abstract javax.sql.DataSource dev.servercore.api.storage.StorageProvider.open(dev.servercore.api.storage.StorageSettings) throws java.lang.Exception
+public final record dev.servercore.api.storage.StorageSettings
+    public boolean dev.servercore.api.storage.StorageSettings.tls()
+    public dev.servercore.api.storage.StorageSettings(java.lang.String,java.lang.String,int,java.lang.String,java.lang.String,java.lang.String,boolean,int,java.time.Duration,java.lang.String)
+    public final boolean dev.servercore.api.storage.StorageSettings.equals(java.lang.Object)
+    public final int dev.servercore.api.storage.StorageSettings.hashCode()
+    public int dev.servercore.api.storage.StorageSettings.poolSize()
+    public int dev.servercore.api.storage.StorageSettings.port()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.database()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.host()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.password()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.tablePrefix()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.toString()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.type()
+    public java.lang.String dev.servercore.api.storage.StorageSettings.username()
+    public java.time.Duration dev.servercore.api.storage.StorageSettings.timeout()

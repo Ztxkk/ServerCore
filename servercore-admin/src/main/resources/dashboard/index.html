@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ServerCore</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-overview" viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="2"/><circle cx="4.5" cy="15.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/><path d="M10 6.5v3c0 2.5-5.5 1.5-5.5 4M10 9.500c0 2.5 5.5 1.5 5.5 4"/></symbol>
+  <symbol id="i-servers" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="5.5" rx="1.5"/><rect x="3" y="11" width="14" height="5.5" rx="1.5"/><path d="M6 6.250h.01M6 13.750h.01M9 6.250h5M9 13.750h5"/></symbol>
+  <symbol id="i-players" viewBox="0 0 20 20"><circle cx="10" cy="6.5" r="3"/><path d="M4 16.500c.6-3.200 3-4.800 6-4.800s5.400 1.600 6 4.800"/></symbol>
+  <symbol id="i-messaging" viewBox="0 0 20 20"><path d="M3 7h12M12 4l3 3-3 3M17 13H5M8 10l-3 3 3 3"/></symbol>
+  <symbol id="i-health" viewBox="0 0 20 20"><path d="M2.5 10.500H6L8 5l4 10 2-4.500h3.5"/></symbol>
+  <symbol id="i-events" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.200l2.800 1.800"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.500v13a6.5 6.5 0 0 0 0-13z" fill="currentColor"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 20 20"><path d="M12 3.500H5.500a1.5 1.5 0 0 0-1.5 1.500v10a1.5 1.5 0 0 0 1.5 1.500H12M9 10h8M14 7l3 3-3 3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3 6h14M3 10h14M3 14h14"/></symbol>
+  <symbol id="s-good" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="s-busy" viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.5" fill="none"/></symbol>
+  <symbol id="s-warning" viewBox="0 0 12 12"><path d="M6 1.5 11 10.500H1z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="s-critical" viewBox="0 0 12 12"><path d="M2.5 2.500l7 7M9.5 2.500l-7 7"/></symbol>
+  <symbol id="s-off" viewBox="0 0 12 12"><path d="M2 6h8"/></symbol>
+</svg>
+
+<main id="login" hidden>
+  <form id="login-form">
+    <img src="/favicon.svg" alt="" width="40" height="40">
+    <h1>Log in to ServerCore</h1>
+    <p id="login-message" role="alert"></p>
+    <label for="username">User name</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="primary">Log in</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <a class="skip" href="#content">Skip to content</a>
+  <header id="topbar">
+    <img src="/favicon.svg" alt="" width="24" height="24"><strong>ServerCore</strong>
+    <button class="icon" popovertarget="sidebar" aria-label="Open the menu"><svg><use href="#i-menu"/></svg></button>
+  </header>
+  <div id="sidebar" popover>
+    <div class="brand"><img src="/favicon.svg" alt="" width="28" height="28"><div><strong>ServerCore</strong><span id="network"></span></div></div>
+    <nav id="nav" aria-label="Main"></nav>
+    <div class="account">
+      <div><span id="user"></span><small id="role"></small></div>
+      <button class="icon" id="theme" aria-label="Switch between dark and light"><svg><use href="#i-theme"/></svg></button>
+      <button class="icon" id="logout" aria-label="Log out"><svg><use href="#i-logout"/></svg></button>
+    </div>
+  </div>
+  <main id="content" tabindex="-1">
+    <p id="connection" role="status"></p>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+</body>
+</html>

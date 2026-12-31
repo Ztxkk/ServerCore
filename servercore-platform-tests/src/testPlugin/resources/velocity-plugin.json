@@ -1,0 +1,8 @@
+{
+  "id": "servercore-test",
+  "name": "ServerCoreTest",
+  "version": "1",
+  "authors": [],
+  "dependencies": [{"id": "servercore", "optional": false}],
+  "main": "dev.servercore.testplugin.VelocityTestPlugin"
+}

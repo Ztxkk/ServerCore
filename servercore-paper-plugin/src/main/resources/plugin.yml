@@ -1,0 +1,15 @@
+name: ServerCore
+version: '${version}'
+main: dev.servercore.paper.plugin.ServerCorePlugin
+description: Infrastructure framework for Minecraft networks
+api-version: '1.21'
+folia-supported: true
+commands:
+  servercore:
+    description: Shows the state of the network
+    permission: servercore.admin
+    usage: /servercore
+permissions:
+  servercore.admin:
+    description: Allows /servercore
+    default: op

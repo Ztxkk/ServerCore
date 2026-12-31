@@ -1,0 +1,6 @@
+name: ServerCoreTest
+version: '1'
+main: dev.servercore.testplugin.PaperTestPlugin
+api-version: '1.21'
+folia-supported: true
+depend: [ServerCore]

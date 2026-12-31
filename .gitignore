@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+out/
+.idea/
+*.iml
+.vscode/
+.env
+*.key
+/run/
+
+# Deployment
+/deploy/.env
+/deploy/secrets/
+/deploy/admin/
+/deploy/admin.jar
+/deploy/backups/

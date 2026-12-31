@@ -1,0 +1,13 @@
+name: ExampleCoins
+version: '1.0'
+main: dev.servercore.examples.coins.CoinsPlugin
+api-version: '1.21'
+folia-supported: true
+depend: [ServerCore]
+commands:
+  coins:
+    description: Shows your coins
+    usage: /coins
+  pay:
+    description: Gives coins to another player, even on another server
+    usage: /pay <player> <amount>
