@@ -17,7 +17,7 @@ public final class Passwords {
     /** Recommendation of OWASP for PBKDF2 with HMAC-SHA256. */
     private static final int ITERATIONS = 600_000;
     /** A longer password costs more to hash, and nobody needs one. */
-    private static final int MAX_LENGTH = 1024;
+    static final int MAX_LENGTH = 1024;
     private static final int HASH_BITS = 256;
     private static final SecureRandom RANDOM = new SecureRandom();
 

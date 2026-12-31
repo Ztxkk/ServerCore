@@ -19,10 +19,13 @@ import org.slf4j.LoggerFactory;
  *
  * @param behindProxy  whether the last address of X-Forwarded-For can be trusted
  * @param metricsToken bearer token for {@code /metrics}, or null if metrics are off
+ * @param hostedNetworks how many networks of other people can be linked, 0 turns accounts off
+ * @param reportInterval time between two reports of a hosted network
  * @param users        users by name
  */
 public record AdminConfig(String listen, int port, boolean behindProxy, boolean secureCookies, Duration sessionTimeout,
-        Duration sampleInterval, Duration retention, String metricsToken, Map<String, User> users) {
+        Duration sampleInterval, Duration retention, String metricsToken, int hostedNetworks, Duration reportInterval,
+        Map<String, User> users) {
 
     static final String FILE_NAME = "admin.properties";
     static final String USER_PREFIX = "admin.users.";
@@ -70,6 +73,8 @@ public record AdminConfig(String listen, int port, boolean behindProxy, boolean 
                 settings.duration("admin.session-timeout", Duration.ofHours(12), Duration.ofMinutes(1)),
                 settings.duration("admin.sample-interval", Duration.ofSeconds(30), second),
                 settings.duration("admin.history-retention", Duration.ofDays(30), Duration.ofHours(1)), token,
+                settings.integer("admin.hosted-networks", 0, 0, 10_000),
+                settings.duration("admin.report-interval", Duration.ofSeconds(15), second),
                 Map.copyOf(users));
     }
 
@@ -85,11 +90,11 @@ public record AdminConfig(String listen, int port, boolean behindProxy, boolean 
     }
 
     static Role role(String name) {
-        try {
-            return Role.valueOf(name.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw Settings.invalid("admin.users", "knows the roles viewer and operator, not '" + name + "'");
-        }
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "viewer" -> Role.VIEWER;
+            case "operator" -> Role.OPERATOR;
+            default -> throw Settings.invalid("admin.users", "knows the roles viewer and operator, not '" + name + "'");
+        };
     }
 
     /** Hides the token. */

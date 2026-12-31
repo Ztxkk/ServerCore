@@ -107,7 +107,7 @@ final class Recorder implements AutoCloseable {
 
     private boolean write(List<AdminEvent> batch) {
         try {
-            Futures.await(history.addEvents(List.copyOf(batch)), WRITE_LIMIT);
+            Futures.await(history.addEvents(History.OWN, List.copyOf(batch)), WRITE_LIMIT);
             return true;
         } catch (ServerCoreException e) {
             problems.warn("Events cannot be stored right now: " + e.getMessage());
@@ -147,7 +147,7 @@ final class Recorder implements AutoCloseable {
                 counters.remove(server.id());
             }
         }
-        Futures.await(history.addSamples(at, samples, millis(health, "redis"), millis(health, "database")), WRITE_LIMIT);
+        Futures.await(history.addSamples(History.OWN, at, samples, millis(health, "redis"), millis(health, "database")), WRITE_LIMIT);
     }
 
     private History.Sample sample(ServerInfo server) {

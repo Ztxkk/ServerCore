@@ -2,13 +2,14 @@ package dev.servercore.paper.plugin;
 
 import dev.servercore.api.ServerCoreException;
 import dev.servercore.core.ServerCoreConfig;
+import dev.servercore.core.ServerCoreCommand;
 import dev.servercore.core.ServerCoreRuntime;
-import dev.servercore.core.StatusReport;
 import dev.servercore.folia.FoliaPlatform;
 import dev.servercore.paper.PaperPlatform;
 import dev.servercore.paper.PlayerListener;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Plugin for Paper and Folia. Picks the adapter at runtime. */
@@ -46,7 +47,7 @@ public final class ServerCorePlugin extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] arguments) {
-        StatusReport.create(runtime).thenAccept(lines -> lines.forEach(sender::sendMessage));
+        ServerCoreCommand.run(runtime, sender instanceof ConsoleCommandSender, arguments).thenAccept(lines -> lines.forEach(sender::sendMessage));
         return true;
     }
 }

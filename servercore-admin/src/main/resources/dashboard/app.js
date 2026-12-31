@@ -104,6 +104,19 @@ let unreachableSince = null;
 
 const now = () => Date.now() + clockOffset;
 
+/** Owners see networks that they have linked, instead of the network of this installation. */
+const isOwner = () => session?.role === 'OWNER';
+let network = null;
+/** Whether people can link their own networks here. */
+let registration = false;
+const linkCode = () => /^#\/link\/([a-z0-9-]{14})$/i.exec(location.hash)?.[1];
+const linkCommand = () => h('code', { class: 'command' }, `servercore link ${location.origin}`);
+
+/** Adds the selected network to requests that are about one network. */
+function scoped(path) {
+  return isOwner() && network && /^(overview|health|history|events)/.test(path) ? `${path}${path.includes('?') ? '&' : '?'}network=${network}` : path;
+}
+
 class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -114,7 +127,7 @@ class ApiError extends Error {
 async function api(path, options = {}) {
   let response;
   try {
-    response = await fetch(`/api/v1/${path}`, { ...options, signal: AbortSignal.timeout(15_000),
+    response = await fetch(`/api/v1/${scoped(path)}`, { ...options, signal: AbortSignal.timeout(15_000),
       headers: { ...(options.body && { 'Content-Type': 'application/json' }), ...(session && { 'X-CSRF-Token': session.csrfToken }) } });
   } catch {
     throw new ApiError(0, 'The administration service cannot be reached');
@@ -137,6 +150,7 @@ function use(path, maxAge) {
 }
 
 async function load(path) {
+  const loaded = cache;
   const entry = cache.get(path) ?? {};
   entry.loading = true;
   cache.set(path, entry);
@@ -156,6 +170,7 @@ async function load(path) {
   }
   entry.checkedAt = Date.now();
   entry.loading = false;
+  if (cache !== loaded) return; // Another network was selected in the meantime.
   if (session) draw();
 }
 
@@ -320,8 +335,14 @@ function node(server) {
 }
 
 function noServers() {
+  if (isOwner()) return linkHelp('No servers yet');
   return h('p', { class: 'empty' }, h('strong', null, 'No game servers yet'),
     'Install the ServerCore plugin on Velocity, Paper or Folia and use the same network name, Redis server and secret as this service. Servers appear here within seconds.');
+}
+
+function linkHelp(title) {
+  return h('div', { class: 'empty' }, h('strong', null, title), 'Type this into the console of one server with the ServerCore plugin, best on the proxy. On Velocity the command starts with servercore-proxy. It covers all servers of the network.',
+    linkCommand(), 'The console shows an address. Open it to connect the network to your account.');
 }
 
 function overviewPage() {
@@ -417,7 +438,7 @@ function serverPage(id) {
   });
 }
 
-const noEvents = () => h('p', { class: 'empty' }, 'No events yet. They are recorded while the administration service is running.');
+const noEvents = () => h('p', { class: 'empty' }, `No events yet. They are recorded while ${isOwner() ? 'your network reports to this dashboard' : 'the administration service is running'}.`);
 
 function playersPage() {
   const name = route().query.get('name');
@@ -478,16 +499,16 @@ const FACTS = {
 function healthPage() {
   const chart = history();
   const latency = column => data => [{ name: 'Latency', points: data.health.map(point => [point[0], point[column]]) }];
-  return [head('Health', periodPicker()), content(use('health', 10_000), health => [
+  return [head('Health', periodPicker()), content(use('health', 10_000), health => (!health.components.length ? h('div', { class: 'panel' }, noServers()) : [
     h('div', { class: 'columns' }, ['redis', 'database'].map(name => {
-      const component = health.components.find(candidate => candidate.name === name);
+      const component = health.components.find(candidate => candidate.name === name) ?? { healthy: false, detail: 'Not reported', facts: {} };
       return h('section', { class: 'panel', 'data-key': name }, h('div', { class: 'head' }, h('h2', null, COMPONENT[name]), component.healthy ? badge('good', `Answers in ${milliseconds(component.latencyMs)}`) : badge('critical', component.detail)),
         Object.keys(component.facts).length ? facts(Object.entries(FACTS).filter(([key]) => key in component.facts).map(([key, [label, format]]) => [label, format(component.facts[key])]), true)
-          : component.healthy && h('p', { class: 'muted' }, 'The account of this service may not read further details.'));
+          : component.healthy && !isOwner() && h('p', { class: 'muted' }, 'The account of this service may not read further details.'));
     })),
     h('div', { class: 'columns' }, chartPanel('Redis latency', chart, { series: latency(1), format: milliseconds }), chartPanel('Database latency', chart, { series: latency(2), format: milliseconds })),
     h('section', { class: 'panel' }, h('div', { class: 'head' }, h('h2', null, COMPONENT.registry), health.components.filter(component => component.name === 'registry').map(component => badge(component.healthy ? 'good' : 'critical', component.detail)))),
-  ])];
+  ]))];
 }
 
 const KINDS = { SERVER_STATUS: 'Server status', PLAYER_CONNECTED: 'Player joined', PLAYER_SWITCHED: 'Player changed server', PLAYER_DISCONNECTED: 'Player left', MAINTENANCE_ON: 'Maintenance started', MAINTENANCE_OFF: 'Maintenance ended', LOGIN: 'Dashboard login' };
@@ -509,7 +530,7 @@ function eventsPage() {
     location.hash = `#/events?${next}`;
   } }, h('option', { value: '', selected: !value }, all), options.map(([id, label]) => h('option', { value: id, selected: id === value }, label)));
   const next = pages.at(-1).value?.next;
-  return [head('Events'), h('div', { class: 'filters' }, h('label', null, 'Kind', select('kind', kind, Object.entries(KINDS), 'All kinds')),
+  return [head('Events'), h('div', { class: 'filters' }, !isOwner() && h('label', null, 'Kind', select('kind', kind, Object.entries(KINDS), 'All kinds')),
     h('label', null, 'Server', select('server', server, servers().map(({ id }) => [id, id]), 'All servers')), filter && h('a', { href: '#/events' }, 'Remove filters')),
   h('section', { class: 'panel flush' }, content(pages[0], () => {
     const events = pages.flatMap(page => page.value?.events ?? []);
@@ -519,8 +540,94 @@ function eventsPage() {
   }))];
 }
 
+// ---- networks of other people
+
+/** Sends a change and shows its result. Returns whether it worked. */
+async function change(path, method, body, done) {
+  try {
+    await api(path, { method, ...(body && { body: JSON.stringify(body) }) });
+    toast(done);
+    return true;
+  } catch (error) {
+    if (error.status === 401) showLogin('Your session has ended. Log in again.');
+    else toast(`${error.message.replace(/\.$/, '')}.`);
+    return false;
+  }
+}
+
+function selectNetwork(id) {
+  network = id;
+  const networks = cache.get('networks');
+  cache = new Map(networks ? [['networks', networks]] : []);
+  draw();
+  refresh();
+}
+
+async function removeNetwork({ id, name, account }, path) {
+  if (!confirm(`Remove the network “${name}”${account === session.username ? '' : ` of ${account}`}? Its history on this dashboard is deleted and cannot be restored. The servers themselves are not changed.`)) return;
+  if (!await change(`${path}/${id}`, 'DELETE', null, `The network ${name} was removed.`)) return;
+  cache.delete(path);
+  if (id === network) network = null;
+  selectNetwork(network);
+}
+
+function networkTable(networks, path, removable) {
+  return h('table', null, h('thead', null, h('tr', null, h('th', null, 'Network'), path === 'hosted' && h('th', null, 'Account'), h('th', { class: 'num' }, 'Servers'), h('th', null, 'Last report'), h('th'))),
+    h('tbody', null, networks.map(item => h('tr', { 'data-key': item.id }, h('td', null, item.name), path === 'hosted' && h('td', null, item.account), h('td', { class: 'num' }, count(item.servers)),
+      h('td', null, item.reportedAt ? when(item.reportedAt) : 'none yet'), h('td', { class: 'action' }, removable && h('button', { 'aria-label': `Remove: ${item.name}`, onclick: () => removeNetwork(item, path) }, 'Remove'))))));
+}
+
+function linkPage() {
+  const code = linkCode();
+  if (!isOwner()) return [head('Connect a network'), h('div', { class: 'panel' }, h('p', { class: 'empty' }, h('strong', null, 'This account belongs to this installation'), 'Log out, then open the address from the console again to create an account for the network.'))];
+  return [head('Connect a network'), h('section', { class: 'panel' }, h('p', null, `The network whose console shows the code ${code} will appear in your account. Only continue if you have just run the command yourself.`),
+    h('button', { class: 'primary', onclick: async () => {
+      if (!await change('networks/claim', 'POST', { code }, 'The network is connected. Its servers appear within seconds.')) return;
+      cache.delete('networks');
+      location.hash = '#/account';
+    } }, `Connect to ${session.username}`))];
+}
+
+function accountPage() {
+  const submit = action => async event => {
+    event.preventDefault();
+    const form = event.target;
+    await action(Object.fromEntries(new FormData(form)), form);
+  };
+  const password = (label, name, autocomplete) => h('label', null, label, h('input', { name, type: 'password', autocomplete, required: true, minlength: name === 'newPassword' && 12 }));
+  return [head('Account'),
+    h('section', { class: 'panel flush' }, h('h2', null, 'Your networks'), content(use('networks', 10_000), ({ networks }) => (networks.length ? networkTable(networks, 'networks', true) : h('p', { class: 'empty' }, 'No network is connected.')))),
+    h('section', { class: 'panel' }, h('h2', null, 'Connect a network'), linkHelp('')),
+    h('div', { class: 'columns' },
+      h('section', { class: 'panel' }, h('h2', null, 'Change the password'), h('form', { class: 'form', onsubmit: submit(async (body, form) => {
+        if (await change('account', 'PUT', body, 'The password was changed. Other devices were logged out.')) form.reset();
+      }) }, password('Current password', 'password', 'current-password'), password('New password, at least 12 characters', 'newPassword', 'new-password'), h('button', { class: 'primary' }, 'Change password'))),
+      h('section', { class: 'panel' }, h('h2', null, 'Delete the account'), h('p', { class: 'muted' }, 'Deletes the account, its networks and their history at once. This cannot be undone.'), h('form', { class: 'form', onsubmit: submit(async body => {
+        if (!confirm('Delete your account with all networks and their history? This cannot be undone.')) return;
+        if (await change('account', 'DELETE', body, 'The account was deleted.')) showLogin('The account was deleted.');
+      }) }, password('Current password', 'password', 'current-password'), h('button', null, 'Delete account'))))];
+}
+
+function hostedPage() {
+  return [head('Linked networks'), h('section', { class: 'panel flush' }, content(use('hosted', 10_000), ({ networks }) => (networks.length ? networkTable(networks, 'hosted', session.role === 'OPERATOR')
+    : h('p', { class: 'empty' }, h('strong', null, 'Nobody has linked a network yet'), 'Other people connect theirs with this command in the console of their server:', linkCommand()))))];
+}
+
+function drawNetworks() {
+  const networks = isOwner() ? use('networks', 10_000).value?.networks ?? [] : [];
+  const select = $('#networks');
+  select.hidden = networks.length < 2;
+  const selected = networks.some(item => item.id === network) ? network : networks[0]?.id;
+  morphChildren(select, h('div', null, networks.map(item => h('option', { value: item.id }, item.name))));
+  if (selected && select.value !== selected) select.value = selected;
+}
+
 const PAGES = [['/', 'Overview', 'overview', overviewPage], ['/servers', 'Servers', 'servers', serversPage], ['/players', 'Players', 'players', playersPage],
   ['/messaging', 'Messaging', 'messaging', messagingPage], ['/health', 'Health', 'health', healthPage], ['/events', 'Events', 'events', eventsPage]];
+const ACCOUNT = ['/account', 'Account', 'account', accountPage];
+const HOSTED = ['/hosted', 'Linked networks', 'account', hostedPage];
+/** Names of players never reach this dashboard from hosted networks. */
+const pages = () => (isOwner() ? [...PAGES.filter(([path]) => path !== '/players'), ACCOUNT] : registration ? [...PAGES, HOSTED] : PAGES);
 
 function route() {
   const [path, query] = (location.hash.slice(1) || '/').split('?');
@@ -529,7 +636,7 @@ function route() {
 
 function navigation(path) {
   const serverList = servers().filter(server => server.platform !== 'STANDALONE');
-  return PAGES.map(([target, label, name]) => [
+  return pages().map(([target, label, name]) => [
     h('a', { href: `#${target}`, 'data-key': target, 'aria-current': target === path && 'page' }, icon(`i-${name}`), label),
     // Long lists would push the other pages out of sight.
     name === 'servers' && serverList.length <= 12 && serverList.map(server => {
@@ -546,11 +653,12 @@ function draw() {
   const { path } = route();
   needs = new Map();
   const serverId = path.startsWith('/servers/') && decodeURIComponent(path.slice('/servers/'.length));
-  const page = PAGES.find(([target]) => target === path);
+  const page = linkCode() ? ['/link', 'Connect a network', '', linkPage] : pages().find(([target]) => target === path);
   const view = h('div', null, serverId ? serverPage(serverId) : page ? page[3]() : [head('Page not found'), h('a', { href: '#/' }, 'Go to the overview')]);
   morphChildren($('#view'), view);
   morphChildren($('#nav'), h('div', null, navigation(path)));
   document.title = `${serverId || page?.[1] || 'Page not found'} – ServerCore`;
+  drawNetworks();
   $('#network').textContent = cache.get('overview')?.value?.network ?? '';
   const connection = unreachableSince ? `No connection to the administration service since ${timeOfDay.format(unreachableSince)}. The page shows the last known state and keeps trying.` : '';
   if ($('#connection').textContent !== connection) $('#connection').textContent = connection;
@@ -592,8 +700,29 @@ function drawLines(topology) {
   });
 }
 
+/** Turns the login into the form for a new account and back. */
+function setRegistering(registering) {
+  $('#login-form').dataset.registering = registering ? 'yes' : '';
+  $('#login-title').textContent = registering ? 'Create your account' : 'Log in to ServerCore';
+  $('#login-intro').textContent = linkCode() ? `${registering ? 'It' : 'Your account'} will be connected to the network whose console shows ${linkCode()}.`
+    : registration ? `Do you run a network? Type “servercore link ${location.origin}” into the console of your server to get an account.` : '';
+  $('#login-hint').hidden = !registering;
+  $('#login-submit').textContent = registering ? 'Create account' : 'Log in';
+  $('#login-switch').hidden = !linkCode();
+  $('#login-switch').textContent = registering ? 'I already have an account' : 'Create a new account';
+  $('#password').autocomplete = registering ? 'new-password' : 'current-password';
+}
+const isRegistering = () => $('#login-form').dataset.registering === 'yes';
+$('#login-switch').onclick = () => {
+  setRegistering(!isRegistering());
+  $('#login-message').textContent = '';
+  $('#username').focus();
+};
+
 function showLogin(message = '') {
   session = null;
+  network = null;
+  setRegistering(registration && Boolean(linkCode()));
   cache = new Map();
   needs = new Map();
   $('#view').replaceChildren();
@@ -601,7 +730,7 @@ function showLogin(message = '') {
   $('#login').hidden = false;
   $('#login-message').textContent = message;
   $('#password').value = '';
-  document.title = 'Log in – ServerCore';
+  document.title = `${isRegistering() ? 'Create an account' : 'Log in'} – ServerCore`;
   ($('#username').value ? $('#password') : $('#username')).focus();
 }
 
@@ -610,7 +739,7 @@ function showApp(user) {
   $('#login').hidden = true;
   $('#app').hidden = false;
   $('#user').textContent = user.username;
-  $('#role').textContent = user.role === 'OPERATOR' ? 'Operator' : 'Viewer';
+  $('#role').textContent = { OPERATOR: 'Operator', VIEWER: 'Viewer', OWNER: 'Owner' }[user.role];
   draw();
   refresh();
 }
@@ -621,7 +750,10 @@ $('#login-form').onsubmit = async event => {
   button.disabled = true;
   $('#login-message').textContent = '';
   try {
-    showApp(await api('login', { method: 'POST', body: JSON.stringify({ username: $('#username').value.trim(), password: $('#password').value }) }));
+    const registering = isRegistering();
+    const user = await api(registering ? 'register' : 'login', { method: 'POST', body: JSON.stringify({ username: $('#username').value.trim(), password: $('#password').value, ...(registering && { code: linkCode() }) }) });
+    if (registering) window.history.replaceState(null, '', '#/');
+    showApp(user);
     $('#password').value = '';
     $('#content').focus({ preventScroll: true });
   } catch (error) {
@@ -649,8 +781,13 @@ function setTheme(theme) {
 setTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
 $('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
 
+$('#networks').onchange = event => selectNetwork(event.target.value);
+
 addEventListener('hashchange', () => {
-  if (!session) return;
+  if (!session) {
+    setRegistering(registration && Boolean(linkCode()));
+    return;
+  }
   if ($('#sidebar').matches(':popover-open')) $('#sidebar').hidePopover();
   const samePage = document.title;
   draw();
@@ -665,6 +802,7 @@ new ResizeObserver(drawGraphics).observe($('#view'));
 setInterval(refresh, 1_000);
 
 try {
+  registration = (await api('registration')).open;
   showApp(await api('session'));
 } catch (error) {
   showLogin(error.status === 401 ? '' : `${error.message}.`);

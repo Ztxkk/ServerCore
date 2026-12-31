@@ -10,7 +10,7 @@ start() {
   : > "$log"
   docker run --rm -i --name sc-test --user 999:981 --read-only --tmpfs /tmp:rw,exec,nosuid,size=100M --memory 1536m --pids-limit 512 \
     --cap-drop ALL --security-opt no-new-privileges -e SERVER_PORT=18080 -e REDIS_PORT=16379 -e DATABASE_PORT=13306 \
-    -p 127.0.0.1:18080:18080 -v "$folder/data:/home/container" "$image" < "$console" > "$log" 2>&1 &
+    -e HOSTED_NETWORKS=5 -p 127.0.0.1:18080:18080 -v "$folder/data:/home/container" "$image" < "$console" > "$log" 2>&1 &
   runner=$!
   exec 3> "$console"
   expect "The dashboard is available"
@@ -28,6 +28,7 @@ echo "user ci operator" >&3
 expect "Password of the user 'ci'"
 password=$(sed -n "s/.*Password of the user 'ci': //p" "$log" | tr -d '\r')
 login "$password"
+curl -fsS http://127.0.0.1:18080/api/v1/registration | grep -q '"open":true'
 echo "user ci root" >&3
 expect "knows the roles"
 stop

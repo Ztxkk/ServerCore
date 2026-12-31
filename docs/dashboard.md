@@ -23,9 +23,37 @@ Open `http://localhost:8080`. For access from elsewhere put a reverse proxy with
 | Role | Rights |
 |---|---|
 | `viewer` | Sees everything, including addresses of servers and the history of players |
-| `operator` | Can also switch the maintenance mode |
+| `operator` | Can also switch the maintenance mode and remove linked networks |
+| `owner` | An account of somebody else, see below. Sees only the networks that are linked to it |
 
 Users are lines in `admin.properties`. Restart the service after a change; this also ends all sessions.
+
+## Networks of other people
+
+One dashboard can show networks that belong to other people. They keep their own Redis server and database; their network only sends reports over
+HTTPS. Set `admin.hosted-networks` to the highest number of networks to turn this on.
+
+1. The owner of a network types this into the console of **one** server, best the proxy. On Velocity the command is `servercore-proxy`.
+
+   ```
+   servercore link https://panel.example.com
+   ```
+
+2. The console prints an address with a code that works once, within 15 minutes. The owner opens it and creates an account, or logs in.
+3. The servers appear within seconds. `servercore unlink` ends the reports.
+
+What the dashboard receives every 15 seconds: ID, name, type, state, load, message counters and number of players of each server, and the
+state of Redis and the database. It does **not** receive names of players, addresses, metadata or credentials. It cannot change
+anything in the network.
+
+- An owner sees only the own networks. Operators see a list of all linked networks and can remove them.
+- An account can have several networks. Accounts can change their password, remove networks and delete themselves with all data.
+- There is no email address, so a lost password cannot be reset. The owner runs the command again and creates a new account.
+- Only the linked server reports. While it is down, the dashboard shows its whole network as unavailable.
+- Load is stored every two minutes (four times `admin.sample-interval`). 100 servers need about 2 million rows for 30 days.
+- A network can have up to 50 servers. The link is stored in `dashboard.properties` in the folder of the plugin.
+
+If you offer this in public, you store data of other people. Check which legal notices your country requires.
 
 ## Configuration
 
@@ -38,6 +66,8 @@ Users are lines in `admin.properties`. Restart the service after a change; this 
 | `admin.sample-interval` | `30s` | |
 | `admin.history-retention` | `30d` | |
 | `admin.metrics-token` | – | Turns `/metrics` on, at least 32 characters |
+| `admin.hosted-networks` | `0` | How many networks of other people can be linked, `0` turns it off |
+| `admin.report-interval` | `15s` | Time between two reports of a linked network |
 | `admin.users.<name>` | – | `role:hash` |
 
 ## API
@@ -56,6 +86,15 @@ matching HTTP status.
 | `GET /history?period=1h\|8h\|24h\|7d\|30d` | any | Averages per server: time, players, TPS, CPU, memory, messages sent and handled per second; and the latency of the backends |
 | `GET /events?kind=&server=&player=&limit=&before=` | any | Newest first. `next` in the answer is the value of `before` for the next page |
 | `GET /health` | any | Redis, database and registry with latency and details |
+| `GET /hosted`, `DELETE /hosted/{id}` | viewer, operator | Linked networks of other people |
+| `GET /registration` | – | Whether networks can be linked |
+| `POST /links` | – | Used by the plugin. Body `{"network"}`, returns the code and the token |
+| `POST /report` | token of the network | Used by the plugin |
+| `POST /register` | – | Body `{"username", "password", "code"}`. Creates an account and links the network |
+| `GET /networks`, `DELETE /networks/{id}`, `POST /networks/claim` | owner | The own networks. Body of the last one: `{"code"}` |
+| `PUT /account`, `DELETE /account` | owner | Body `{"password", "newPassword"}` or `{"password"}` |
+
+Owners use `/overview`, `/health`, `/history` and `/events` with `?network=<id>`, otherwise they get their first network.
 
 Outside of `/api/v1`:
 

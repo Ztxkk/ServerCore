@@ -70,6 +70,10 @@ final class Http {
             return Optional.empty();
         }
 
+        String bearerToken() {
+            return header("Authorization").filter(value -> value.startsWith("Bearer ")).map(value -> value.substring(7)).orElse("");
+        }
+
         /** Query parameters without empty values. */
         Map<String, String> query() {
             Map<String, String> values = new HashMap<>();
@@ -88,12 +92,16 @@ final class Http {
         }
 
         <T> T body(Class<T> type) throws IOException {
+            return body(type, MAX_BODY);
+        }
+
+        <T> T body(Class<T> type, int maxBytes) throws IOException {
             // Forms of other sites cannot send this content type.
             if (!header("Content-Type").orElse("").split(";")[0].strip().equalsIgnoreCase("application/json")) {
                 throw new HttpFailure(415, "INVALID", "The body must be application/json");
             }
-            byte[] body = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
-            if (body.length > MAX_BODY) {
+            byte[] body = exchange.getRequestBody().readNBytes(maxBytes + 1);
+            if (body.length > maxBytes) {
                 throw new HttpFailure(413, "INVALID", "The body is too large");
             }
             try {

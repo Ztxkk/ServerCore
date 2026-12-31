@@ -57,6 +57,7 @@ public final class ServerCoreRuntime implements ServerCoreApi, AutoCloseable {
     private final EventBus events;
     private final ServerRegistry servers;
     private final PlayerService players;
+    private final DashboardLink dashboard;
     /** Everything that has to be closed, last opened first. */
     private final Deque<AutoCloseable> resources = new ArrayDeque<>();
     private boolean closed;
@@ -89,6 +90,8 @@ public final class ServerCoreRuntime implements ServerCoreApi, AutoCloseable {
             }
             opened(extensions);
             extensions.enableLoaded();
+            dashboard = opened(new DashboardLink(this, config.redis().network(), directory));
+            dashboard.start();
         } catch (Throwable e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -193,6 +196,11 @@ public final class ServerCoreRuntime implements ServerCoreApi, AutoCloseable {
     @Override
     public PlatformScheduler scheduler() {
         return platform.scheduler();
+    }
+
+    /** Returns the connection to a dashboard that somebody else hosts. */
+    public DashboardLink dashboard() {
+        return dashboard;
     }
 
     /** Returns the Redis connection for modules that read internal data, such as the administration service. */

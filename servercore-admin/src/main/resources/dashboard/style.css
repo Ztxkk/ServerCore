@@ -63,7 +63,12 @@ button.icon:hover { background: var(--raised); }
 #login input { min-height: 40px; }
 #login button { min-height: 40px; margin-top: 18px; }
 #login-message { color: var(--critical); }
-#login-message:empty { display: none; }
+#login-message:empty, #login-intro:empty { display: none; }
+#login #login-switch { margin-top: 0; }
+#networks { width: 100%; }
+.form { display: grid; gap: 10px; justify-items: start; max-width: 340px; }
+.form label { display: grid; gap: 4px; width: 100%; font-weight: 550; font-size: 13px; }
+code.command { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 7px; background: var(--raised); overflow-wrap: anywhere; user-select: all; }
 
 /* frame */
 #app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }

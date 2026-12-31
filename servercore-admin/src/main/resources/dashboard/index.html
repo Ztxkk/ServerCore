@@ -17,6 +17,7 @@
   <symbol id="i-messaging" viewBox="0 0 20 20"><path d="M3 7h12M12 4l3 3-3 3M17 13H5M8 10l-3 3 3 3"/></symbol>
   <symbol id="i-health" viewBox="0 0 20 20"><path d="M2.5 10.500H6L8 5l4 10 2-4.500h3.5"/></symbol>
   <symbol id="i-events" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.200l2.800 1.800"/></symbol>
+  <symbol id="i-account" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="8" r="2.5"/><path d="M5.500 15c.8-2 2.400-3 4.500-3s3.700 1 4.500 3"/></symbol>
   <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.500v13a6.5 6.5 0 0 0 0-13z" fill="currentColor"/></symbol>
   <symbol id="i-logout" viewBox="0 0 20 20"><path d="M12 3.500H5.500a1.5 1.5 0 0 0-1.5 1.500v10a1.5 1.5 0 0 0 1.5 1.500H12M9 10h8M14 7l3 3-3 3"/></symbol>
   <symbol id="i-menu" viewBox="0 0 20 20"><path d="M3 6h14M3 10h14M3 14h14"/></symbol>
@@ -30,13 +31,16 @@
 <main id="login" hidden>
   <form id="login-form">
     <img src="/favicon.svg" alt="" width="40" height="40">
-    <h1>Log in to ServerCore</h1>
+    <h1 id="login-title">Log in to ServerCore</h1>
+    <p id="login-intro" class="muted"></p>
     <p id="login-message" role="alert"></p>
     <label for="username">User name</label>
     <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button class="primary">Log in</button>
+    <small id="login-hint" class="muted" hidden>At least 12 characters. Nobody can reset it for you, so keep it in a password manager.</small>
+    <button class="primary" id="login-submit">Log in</button>
+    <button type="button" id="login-switch" hidden></button>
   </form>
 </main>
 
@@ -48,6 +52,7 @@
   </header>
   <div id="sidebar" popover>
     <div class="brand"><img src="/favicon.svg" alt="" width="28" height="28"><div><strong>ServerCore</strong><span id="network"></span></div></div>
+    <select id="networks" aria-label="Network" hidden></select>
     <nav id="nav" aria-label="Main"></nav>
     <div class="account">
       <div><span id="user"></span><small id="role"></small></div>

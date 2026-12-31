@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -33,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -43,17 +45,27 @@ public final class AdminServer implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AdminServer.class);
     private static final String API = "/api/v1/";
-    private static final Duration ANSWER_LIMIT = Duration.ofSeconds(10);
+    static final Duration ANSWER_LIMIT = Duration.ofSeconds(10);
     private static final Pattern MAINTENANCE_PATH = Pattern.compile("servers/([^/]+)/maintenance");
+    private static final Pattern HOSTED_PATH = Pattern.compile("hosted/([0-9a-f-]{36})");
     private static final Pattern PLAYER_PATH = Pattern.compile("players/([^/]+)");
-    private static final Map<String, Duration> PERIODS = Map.of("1h", Duration.ofHours(1), "8h", Duration.ofHours(8),
-            "24h", Duration.ofHours(24), "7d", Duration.ofDays(7), "30d", Duration.ofDays(30));
     private static final Map<String, String> FILES = Map.of("index.html", "text/html; charset=utf-8",
             "app.js", "text/javascript; charset=utf-8", "charts.js", "text/javascript; charset=utf-8",
             "style.css", "text/css; charset=utf-8", "favicon.svg", "image/svg+xml");
     private static final int HISTORY_ENTRIES = 25;
+    /** Lower case, so that no two accounts look alike in the database. */
+    private static final String ACCOUNT_PATTERN = "[a-z0-9_-]{3,32}";
 
     private record LoginRequest(String username, String password) {
+    }
+
+    private record RegisterRequest(String username, String password, String code) {
+    }
+
+    private record PasswordRequest(String password, String newPassword) {
+    }
+
+    private record RegistrationView(boolean open) {
     }
 
     private record MaintenanceRequest(Boolean enabled) {
@@ -62,19 +74,16 @@ public final class AdminServer implements AutoCloseable {
     private record SessionView(String username, Role role, String csrfToken) {
     }
 
-    private record Overview(String network, String version, Instant now, List<ServerInfo> servers) {
+    record Overview(String network, String version, Instant now, List<ServerInfo> servers) {
     }
 
-    private record ComponentView(String name, boolean healthy, double latencyMs, String detail, Map<String, Object> facts) {
+    record ComponentView(String name, boolean healthy, double latencyMs, String detail, Map<String, Object> facts) {
     }
 
-    private record HealthView(boolean healthy, List<ComponentView> components) {
+    record HealthView(boolean healthy, List<ComponentView> components) {
     }
 
     private record PlayerView(PlayerProfile profile, Optional<PlayerSession> session, List<PlayerHistoryEntry> history) {
-    }
-
-    private record EventsView(List<AdminEvent> events, String next) {
     }
 
     private record ErrorView(String code, String message) {
@@ -86,7 +95,8 @@ public final class AdminServer implements AutoCloseable {
     private final LoginLimiter limiter = new LoginLimiter(System::nanoTime);
     /** Hashing a password keeps a processor busy, so strangers must not start any number of them. */
     private final Semaphore passwordChecks = new Semaphore(2);
-    private final History history;
+    private final HistoryApi history;
+    private final Hosted hosted;
     private final Recorder recorder;
     private final Map<String, Response> files = new HashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -96,17 +106,21 @@ public final class AdminServer implements AutoCloseable {
         this.config = config;
         this.runtime = runtime;
         this.sessions = new Sessions(config.sessionTimeout(), System::nanoTime);
-        this.history = new History(runtime.storage(), runtime.config().storage().tablePrefix());
+        String prefix = runtime.config().storage().tablePrefix();
+        History stored = new History(runtime.storage(), prefix);
+        this.history = new HistoryApi(stored);
+        this.hosted = new Hosted(config, runtime.storage(), prefix, runtime.version().toString(), stored, history);
         FILES.forEach((name, type) -> files.put("/" + name, load(name, type)));
         files.put("/", files.get("/index.html"));
-        Futures.await(history.migrate(), Duration.ofMinutes(5));
+        Futures.await(stored.migrate(), Duration.ofMinutes(5));
+        Futures.await(hosted.accounts().migrate(), Duration.ofMinutes(5));
         try {
             this.server = HttpServer.create(new InetSocketAddress(config.listen(), config.port()), 0);
         } catch (IOException e) {
             throw new ServerCoreException(ErrorCode.UNAVAILABLE, "Cannot listen on " + config.listen() + ":" + config.port()
                     + ": " + e.getMessage(), e);
         }
-        this.recorder = new Recorder(runtime, history, config);
+        this.recorder = new Recorder(runtime, stored, config);
         server.setExecutor(executor);
         server.createContext("/", this::handle);
     }
@@ -117,7 +131,7 @@ public final class AdminServer implements AutoCloseable {
         admin.recorder.start();
         admin.server.start();
         LOGGER.info("The dashboard is available at http://{}:{}", config.listen(), admin.port());
-        if (config.users().isEmpty()) {
+        if (config.users().isEmpty() && config.hostedNetworks() == 0) {
             LOGGER.warn("Nobody can log in yet. Create a user with the command 'user' and add it to {}", AdminConfig.FILE_NAME);
         }
         if (!config.secureCookies()) {
@@ -198,11 +212,11 @@ public final class AdminServer implements AutoCloseable {
         return known ? new Response(304, file.contentType(), new byte[0], file.headers()) : file;
     }
 
-    private static HttpFailure notFound() {
+    static HttpFailure notFound() {
         return new HttpFailure(404, "NOT_FOUND", "There is nothing at this address");
     }
 
-    private static void allow(Request request, String... methods) {
+    static void allow(Request request, String... methods) {
         if (!List.of(methods).contains(request.method())) {
             throw new HttpFailure(405, "INVALID", "Use " + String.join(" or ", methods), Map.of("Allow", String.join(", ", methods)));
         }
@@ -212,9 +226,7 @@ public final class AdminServer implements AutoCloseable {
         if (config.metricsToken() == null) {
             throw notFound();
         }
-        String token = request.header("Authorization").filter(value -> value.startsWith("Bearer ")).map(value -> value.substring(7))
-                .orElse("");
-        if (!Passwords.sameSecret(token, config.metricsToken())) {
+        if (!Passwords.sameSecret(request.bearerToken(), config.metricsToken())) {
             throw new HttpFailure(401, "UNAUTHORIZED", "The bearer token is missing or wrong", Map.of("WWW-Authenticate", "Bearer"));
         }
         return Response.text(Prometheus.CONTENT_TYPE,
@@ -222,9 +234,9 @@ public final class AdminServer implements AutoCloseable {
     }
 
     private Response api(Request request, String path) throws IOException, InterruptedException {
-        if (path.equals("login")) {
-            allow(request, "POST");
-            return login(request);
+        Response open = withoutLogin(request, path);
+        if (open != null) {
+            return open;
         }
         String token = request.cookie(cookieName()).orElse("");
         Session session = sessions.find(token)
@@ -233,15 +245,56 @@ public final class AdminServer implements AutoCloseable {
                 && !Passwords.sameSecret(request.header("X-CSRF-Token").orElse(""), session.csrfToken())) {
             throw new HttpFailure(403, "UNAUTHORIZED", "The X-CSRF-Token header is missing or wrong");
         }
+        if (path.equals("logout")) {
+            allow(request, "POST");
+            sessions.end(token);
+            return new Response(204, "application/json", new byte[0], Map.of("Set-Cookie", cookie("", 0)));
+        }
+        if (path.equals("session")) {
+            allow(request, "GET");
+            return Response.json(view(session));
+        }
+        // Everything below this line is about this installation and not for owners of hosted networks.
+        if (session.role() == Role.OWNER) {
+            return path.equals("account") ? account(request, session, token) : hosted.owner(request, session, path);
+        }
+        return installation(request, session, path);
+    }
+
+    /** What everybody can reach. Returns null for all other addresses. */
+    private Response withoutLogin(Request request, String path) throws IOException, InterruptedException {
+        if (path.equals("login")) {
+            allow(request, "POST");
+            return login(request);
+        }
+        if (path.equals("registration")) {
+            allow(request, "GET");
+            return Response.json(new RegistrationView(config.hostedNetworks() > 0));
+        }
+        if (config.hostedNetworks() > 0 && List.of("register", "links", "report").contains(path)) {
+            allow(request, "POST");
+            return switch (path) {
+                case "register" -> register(request);
+                case "links" -> hosted.offer(request);
+                default -> hosted.report(request);
+            };
+        }
+        return null;
+    }
+
+    /** What the users of this installation can reach. */
+    private Response installation(Request request, Session session, String path) throws IOException {
         Matcher maintenance = MAINTENANCE_PATH.matcher(path);
         if (maintenance.matches()) {
             allow(request, "PUT");
             return setMaintenance(request, session, maintenance.group(1));
         }
-        if (path.equals("logout")) {
-            allow(request, "POST");
-            sessions.end(token);
-            return new Response(204, "application/json", new byte[0], Map.of("Set-Cookie", cookie("", 0)));
+        Matcher hostedNetwork = HOSTED_PATH.matcher(path);
+        if (hostedNetwork.matches()) {
+            allow(request, "DELETE");
+            requireOperator(session, "remove networks");
+            LOGGER.info("User '{}' removed the hosted network {}", session.user(), hostedNetwork.group(1));
+            return hosted.remove(UUID.fromString(hostedNetwork.group(1)), null);
         }
         allow(request, "GET");
         Matcher player = PLAYER_PATH.matcher(path);
@@ -249,17 +302,17 @@ public final class AdminServer implements AutoCloseable {
             return player(player.group(1));
         }
         return switch (path) {
-            case "session" -> Response.json(new SessionView(session.user(), session.role(), session.csrfToken()));
             case "overview" -> Response.json(new Overview(runtime.config().redis().network(), runtime.version().toString(),
                     Instant.now(), runtime.servers().getServers()));
             case "health" -> health();
-            case "history" -> history(request.query());
-            case "events" -> events(request.query());
+            case "history" -> history.chart(History.OWN, request.query(), config.sampleInterval());
+            case "events" -> history.events(History.OWN, request.query());
+            case "hosted" -> hosted.all();
             default -> throw notFound();
         };
     }
 
-    private static <T> T await(CompletableFuture<T> future) {
+    static <T> T await(CompletableFuture<T> future) {
         return Futures.await(future, ANSWER_LIMIT);
     }
 
@@ -281,42 +334,120 @@ public final class AdminServer implements AutoCloseable {
             throw new HttpFailure(400, "INVALID", "Enter a user name and a password");
         }
         InetAddress client = request.client(config.behindProxy());
-        Duration wait = limiter.tryAttempt(client);
-        if (!wait.isZero()) {
-            LOGGER.warn("Too many failed logins from {}", client.getHostAddress());
-            throw new HttpFailure(429, "OVERLOADED", "Too many attempts. Try again in " + (wait.toMinutes() + 1) + " minutes.",
-                    Map.of("Retry-After", String.valueOf(wait.toSeconds() + 1)));
-        }
-        if (!passwordChecks.tryAcquire(5, TimeUnit.SECONDS)) {
-            throw new HttpFailure(503, "OVERLOADED", "Too many people are logging in. Try again in a moment.");
-        }
+        limit(limiter, client);
+        // Users of this installation come first, so an account can never take the place of one of them.
         User user = config.users().get(login.username());
-        boolean correct;
-        try {
-            correct = Passwords.matches(login.password(), user == null ? null : user.passwordHash());
-        } finally {
-            passwordChecks.release();
-        }
-        if (!correct) {
+        String account = login.username().toLowerCase(Locale.ROOT);
+        String hash = user != null ? user.passwordHash()
+                : config.hostedNetworks() > 0 && account.matches(ACCOUNT_PATTERN) ? await(hosted.accounts().passwordHash(account)).orElse(null)
+                : null;
+        if (!withPasswordCheck(() -> Passwords.matches(login.password(), hash))) {
             // The name is not logged, because people sometimes type their password there.
             LOGGER.warn("Failed login from {}", client.getHostAddress());
             throw new HttpFailure(401, "UNAUTHORIZED", "The user name or the password is wrong");
         }
         limiter.succeeded(client);
-        String token = sessions.create(login.username(), user.role());
-        LOGGER.info("User '{}' logged in from {}", login.username(), client.getHostAddress());
+        if (user == null) {
+            return startSession(account, Role.OWNER, client);
+        }
         recorder.record(AdminEvent.user(AdminEvent.Kind.LOGIN, login.username(), null));
-        Session session = sessions.find(token).orElseThrow();
-        return Response.json(200, new SessionView(session.user(), session.role(), session.csrfToken()),
+        return startSession(login.username(), user.role(), client);
+    }
+
+    private Response startSession(String name, Role role, InetAddress client) {
+        String token = sessions.create(name, role);
+        LOGGER.info("User '{}' logged in from {}", name, client.getHostAddress());
+        return Response.json(200, view(sessions.find(token).orElseThrow()),
                 Map.of("Set-Cookie", cookie(token, config.sessionTimeout().toSeconds())));
+    }
+
+    private static SessionView view(Session session) {
+        return new SessionView(session.user(), session.role(), session.csrfToken());
+    }
+
+    /** Counts an attempt of a client and refuses it if there were too many. */
+    static void limit(LoginLimiter limiter, InetAddress client) {
+        Duration wait = limiter.tryAttempt(client);
+        if (!wait.isZero()) {
+            LOGGER.warn("Too many attempts from {}", client.getHostAddress());
+            throw new HttpFailure(429, "OVERLOADED", "Too many attempts. Try again in " + (wait.toMinutes() + 1) + " minutes.",
+                    Map.of("Retry-After", String.valueOf(wait.toSeconds() + 1)));
+        }
+    }
+
+    private <T> T withPasswordCheck(Supplier<T> work) throws InterruptedException {
+        if (!passwordChecks.tryAcquire(5, TimeUnit.SECONDS)) {
+            throw new HttpFailure(503, "OVERLOADED", "Too many people are logging in. Try again in a moment.");
+        }
+        try {
+            return work.get();
+        } finally {
+            passwordChecks.release();
+        }
+    }
+
+    // ---- accounts of owners
+
+    private Response register(Request request) throws IOException, InterruptedException {
+        RegisterRequest wanted = request.body(RegisterRequest.class);
+        String name = wanted.username() == null ? "" : wanted.username().toLowerCase(Locale.ROOT);
+        if (!name.matches(ACCOUNT_PATTERN)) {
+            throw new HttpFailure(400, "INVALID", "User names have 3 to 32 letters, digits, dashes and underscores");
+        }
+        checkNewPassword(wanted.password());
+        String code = Hosted.code(wanted.code());
+        InetAddress client = request.client(config.behindProxy());
+        limit(limiter, client);
+        if (config.users().keySet().stream().anyMatch(name::equalsIgnoreCase)) {
+            throw new HttpFailure(409, "CONFLICT", "This user name is taken");
+        }
+        String hash = withPasswordCheck(() -> Passwords.hash(wanted.password()));
+        await(hosted.accounts().register(name, hash, code));
+        LOGGER.info("User '{}' created an account from {}", name, client.getHostAddress());
+        return startSession(name, Role.OWNER, client);
+    }
+
+    private static void checkNewPassword(String password) {
+        if (password == null || password.length() < Passwords.MIN_LENGTH || password.length() > Passwords.MAX_LENGTH) {
+            throw new HttpFailure(400, "INVALID", "Passwords have at least " + Passwords.MIN_LENGTH + " characters");
+        }
+    }
+
+    /** Changes the password or deletes the account. Both need the current password, so a stolen session is not enough. */
+    private Response account(Request request, Session session, String token) throws IOException, InterruptedException {
+        allow(request, "PUT", "DELETE");
+        PasswordRequest change = request.body(PasswordRequest.class);
+        boolean delete = request.method().equals("DELETE");
+        if (!delete) {
+            checkNewPassword(change.newPassword());
+        }
+        InetAddress client = request.client(config.behindProxy());
+        limit(limiter, client);
+        String hash = await(hosted.accounts().passwordHash(session.user())).orElse(null);
+        if (change.password() == null || !withPasswordCheck(() -> Passwords.matches(change.password(), hash))) {
+            throw new HttpFailure(403, "UNAUTHORIZED", "The current password is wrong");
+        }
+        limiter.succeeded(client);
+        if (delete) {
+            hosted.deleteAccount(session.user());
+            sessions.end(token);
+        } else {
+            await(hosted.accounts().setPassword(session.user(), withPasswordCheck(() -> Passwords.hash(change.newPassword()))));
+        }
+        sessions.endOthers(session.user(), token);
+        return new Response(204, "application/json", new byte[0], delete ? Map.of("Set-Cookie", cookie("", 0)) : Map.of());
     }
 
     // ---- network
 
-    private Response setMaintenance(Request request, Session session, String serverId) throws IOException {
+    private static void requireOperator(Session session, String what) {
         if (session.role() != Role.OPERATOR) {
-            throw new HttpFailure(403, "UNAUTHORIZED", "Your role 'viewer' cannot change the maintenance mode");
+            throw new HttpFailure(403, "UNAUTHORIZED", "Your role 'viewer' cannot " + what);
         }
+    }
+
+    private Response setMaintenance(Request request, Session session, String serverId) throws IOException {
+        requireOperator(session, "change the maintenance mode");
         MaintenanceRequest change = request.body(MaintenanceRequest.class);
         if (change.enabled() == null) {
             throw new HttpFailure(400, "INVALID", "The value 'enabled' is missing");
@@ -341,34 +472,6 @@ public final class AdminServer implements AutoCloseable {
             return text.length() == 36 ? UUID.fromString(text) : null;
         } catch (IllegalArgumentException e) {
             return null;
-        }
-    }
-
-    // ---- history
-
-    private Response history(Map<String, String> query) {
-        Duration period = PERIODS.get(query.getOrDefault("period", "8h"));
-        if (period == null) {
-            throw new HttpFailure(400, "INVALID", "The period must be one of 1h, 8h, 24h, 7d and 30d");
-        }
-        return Response.json(await(history.chart(period, config.sampleInterval())));
-    }
-
-    private Response events(Map<String, String> query) {
-        try {
-            String[] before = query.getOrDefault("before", "").split("_", 2);
-            String player = query.get("player");
-            int limit = Math.clamp(Integer.parseInt(query.getOrDefault("limit", "50")), 1, 200);
-            List<AdminEvent> events = await(history.events(new History.EventQuery(
-                    query.containsKey("kind") ? AdminEvent.Kind.valueOf(query.get("kind")) : null, query.get("server"),
-                    player == null ? null : UUID.fromString(player),
-                    before.length == 2 ? Instant.ofEpochMilli(Long.parseLong(before[0])) : null,
-                    before.length == 2 ? UUID.fromString(before[1]) : null, limit)));
-            String next = events.size() < limit ? null
-                    : events.getLast().at().toEpochMilli() + "_" + events.getLast().id();
-            return Response.json(new EventsView(events, next));
-        } catch (IllegalArgumentException e) {
-            throw new HttpFailure(400, "INVALID", "A filter has an unknown value");
         }
     }
 

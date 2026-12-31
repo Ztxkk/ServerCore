@@ -46,11 +46,14 @@ both modes. One installation is meant for one owner. If you run untrusted plugin
 
 - Passwords are stored as PBKDF2-HMAC-SHA256 with 600,000 rounds. Unknown users take as long as wrong passwords.
 - Ten failed login attempts per address (per /64 network with IPv6) in ten minutes. A successful login does not reset them.
-- Users are stored in a file, not in the database, so the login runs no SQL. Tests send injections to the login and all
+- Users of the installation are stored in a file. Accounts of owners are in the database, and only prepared statements read them. Tests send injections to the login and all
   other inputs, against MariaDB and PostgreSQL.
 - Session tokens have 256 random bits, are stored as a hash, and expire. The cookie is `HttpOnly`, `SameSite=Strict` and `Secure`.
 - Changes need a CSRF token and the role `operator`, and are written to the event history.
 - The content security policy allows no inline scripts and no other sites. Names from the network are only inserted as text.
+- Networks of other people (off by default): an account needs a code from the console of a server. Codes have 60 random bits, work once and
+  expire after 15 minutes. Of codes and tokens only hashes are stored. Owners reach a separate part of the API, where every query is limited to a
+  network of their account. Reports are checked and cut down to known values. Networks send only and accept no commands.
 - `/metrics` needs its own token and is off by default.
 
 The service speaks plain HTTP. Never publish its port directly; put a reverse proxy with HTTPS in front.

@@ -33,6 +33,8 @@ export SERVERCORE_SERVER_ID=${SERVER_ID:-admin} SERVERCORE_NETWORK_NAME=${NETWOR
   SERVERCORE_SECURITY_SECRET_FILE=$PWD/secrets/network_secret \
   SERVERCORE_ADMIN_LISTEN=0.0.0.0 SERVERCORE_ADMIN_PORT=${SERVER_PORT:-8080} SERVERCORE_ADMIN_BEHIND_PROXY=true
 
+[ -z "${HOSTED_NETWORKS:-}" ] || export SERVERCORE_ADMIN_HOSTED_NETWORKS=$HOSTED_NETWORKS
+
 database_pid='' redis_pid='' admin_pid=''
 running() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
 end() { if running "$1"; then kill "$1"; wait "$1"; fi; }

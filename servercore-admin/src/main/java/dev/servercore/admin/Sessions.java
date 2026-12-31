@@ -41,6 +41,13 @@ final class Sessions {
         sessions.remove(key(token));
     }
 
+    /** Ends all sessions of an account except one. */
+    void endOthers(String account, String token) {
+        String kept = key(token);
+        sessions.entrySet().removeIf(entry -> entry.getValue().role() == Role.OWNER && entry.getValue().user().equals(account)
+                && !entry.getKey().equals(kept));
+    }
+
     private static String key(String token) {
         return Passwords.encode(Passwords.sha256(token));
     }

@@ -6,12 +6,13 @@ import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.velocitypowered.api.proxy.ProxyServer;
 import dev.servercore.api.ServerCoreException;
 import dev.servercore.api.servers.ServerStatusChangedEvent;
 import dev.servercore.core.ServerCoreConfig;
+import dev.servercore.core.ServerCoreCommand;
 import dev.servercore.core.ServerCoreRuntime;
-import dev.servercore.core.StatusReport;
 import java.nio.file.Path;
 import java.time.Duration;
 import net.kyori.adventure.text.Component;
@@ -51,7 +52,8 @@ public final class ServerCoreVelocityPlugin {
                 new SimpleCommand() {
                     @Override
                     public void execute(Invocation invocation) {
-                        StatusReport.create(runtime).thenAccept(lines -> lines.forEach(
+                        ServerCoreCommand.run(runtime, invocation.source() instanceof ConsoleCommandSource,
+                                invocation.arguments()).thenAccept(lines -> lines.forEach(
                                 line -> invocation.source().sendMessage(Component.text(line))));
                     }
 

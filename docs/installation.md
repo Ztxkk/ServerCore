@@ -84,6 +84,7 @@ ServerCore does not replace it, and without it anybody who reaches a server dire
 |---|---|---|
 | `/servercore` | Paper, Folia | `servercore.admin` (operators) |
 | `/servercore-proxy` | Velocity | `servercore.admin` |
+| `servercore link <address>`, `servercore unlink` | Console only, on Velocity with `servercore-proxy` | [Shows the network on the dashboard of somebody else](dashboard.md#networks-of-other-people) |
 
 ```
 ServerCore API 0.1 on survival-1 - healthy

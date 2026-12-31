@@ -1,6 +1,7 @@
 package dev.servercore.admin;
 
 import dev.servercore.api.storage.Migration;
+import dev.servercore.api.storage.SqlDialect;
 import dev.servercore.api.storage.Storage;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,6 +35,9 @@ final class History {
     record Chart(long from, long to, long step, Map<String, List<Double[]>> servers, List<Double[]> health) {
     }
 
+    /** The network of this installation. Hosted networks have random IDs. */
+    static final UUID OWN = new UUID(0, 0);
+
     record EventQuery(AdminEvent.Kind kind, String server, UUID player, Instant beforeTime, UUID beforeId, int limit) {
     }
 
@@ -63,10 +67,23 @@ final class History {
                         + "kind VARCHAR(32) NOT NULL, server VARCHAR(64), player UUID, player_name VARCHAR(32), "
                         + "user_name VARCHAR(32), old_value VARCHAR(64), new_value VARCHAR(64))",
                 "CREATE INDEX IF NOT EXISTS " + events + "_time ON " + events + " (happened_at, id)",
-                "CREATE INDEX IF NOT EXISTS " + events + "_player ON " + events + " (player, happened_at)")));
+                "CREATE INDEX IF NOT EXISTS " + events + "_player ON " + events + " (player, happened_at)"),
+                new Migration(2, "separate networks", dialect -> List.of(
+                        addNetwork(dialect, samples, "sampled_at, server"), addNetwork(dialect, health, "sampled_at"),
+                        addNetwork(dialect, events, "id"),
+                        "CREATE INDEX IF NOT EXISTS " + samples + "_time ON " + samples + " (sampled_at)",
+                        "CREATE INDEX IF NOT EXISTS " + health + "_time ON " + health + " (sampled_at)",
+                        "CREATE INDEX IF NOT EXISTS " + events + "_network ON " + events + " (network, happened_at, id)"))));
     }
 
-    private static void bind(PreparedStatement statement, Object... parameters) throws SQLException {
+    /** One statement, so that the table never lacks its key. */
+    private static String addNetwork(SqlDialect dialect, String table, String key) {
+        return "ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS network UUID NOT NULL DEFAULT '" + OWN + "', "
+                + (dialect.id().equals("postgresql") ? "DROP CONSTRAINT IF EXISTS " + table + "_pkey" : "DROP PRIMARY KEY")
+                + ", ADD PRIMARY KEY (network, " + key + ")";
+    }
+
+    static void bind(PreparedStatement statement, Object... parameters) throws SQLException {
         for (int i = 0; i < parameters.length; i++) {
             Object value = parameters[i];
             switch (value) {
@@ -81,21 +98,21 @@ final class History {
     // ---- writing
 
     /** Writes the samples of one moment. Writing the same moment again replaces them. */
-    CompletableFuture<Void> addSamples(Instant at, List<Sample> values, Double redisMillis, Double databaseMillis) {
-        String sampleSql = storage.dialect().upsert(samples, List.of("sampled_at", "server"), List.of(), SAMPLE_VALUES, List.of());
-        String healthSql = storage.dialect().upsert(health, List.of("sampled_at"), List.of(),
+    CompletableFuture<Void> addSamples(UUID network, Instant at, List<Sample> values, Double redisMillis, Double databaseMillis) {
+        String sampleSql = storage.dialect().upsert(samples, List.of("network", "sampled_at", "server"), List.of(), SAMPLE_VALUES, List.of());
+        String healthSql = storage.dialect().upsert(health, List.of("network", "sampled_at"), List.of(),
                 List.of("redis_ms", "database_ms"), List.of());
         return storage.transaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sampleSql)) {
                 for (Sample sample : values) {
-                    bind(statement, at, sample.server(), sample.players(), sample.tps(), sample.cpu(), sample.memory(),
+                    bind(statement, network, at, sample.server(), sample.players(), sample.tps(), sample.cpu(), sample.memory(),
                             sample.sent(), sample.handled());
                     statement.addBatch();
                 }
                 statement.executeBatch();
             }
             try (PreparedStatement statement = connection.prepareStatement(healthSql)) {
-                bind(statement, at, redisMillis, databaseMillis);
+                bind(statement, network, at, redisMillis, databaseMillis);
                 statement.executeUpdate();
             }
             return null;
@@ -103,13 +120,13 @@ final class History {
     }
 
     /** Writes events. Writing the same event again has no effect. */
-    CompletableFuture<Void> addEvents(List<AdminEvent> values) {
-        String sql = storage.dialect().upsert(events, List.of("id"), List.of("happened_at", "server", "player", "player_name",
+    CompletableFuture<Void> addEvents(UUID network, List<AdminEvent> values) {
+        String sql = storage.dialect().upsert(events, List.of("network", "id"), List.of("happened_at", "server", "player", "player_name",
                 "user_name", "old_value", "new_value"), List.of("kind"), List.of());
         return storage.transaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 for (AdminEvent event : values) {
-                    bind(statement, event.id(), event.at(), event.server(), event.player(), event.playerName(), event.user(),
+                    bind(statement, network, event.id(), event.at(), event.server(), event.player(), event.playerName(), event.user(),
                             event.from(), event.to(), event.kind().name());
                     statement.addBatch();
                 }
@@ -134,6 +151,20 @@ final class History {
         });
     }
 
+    /** Deletes everything about a network. */
+    CompletableFuture<Void> delete(UUID network) {
+        return storage.query(connection -> {
+            for (String table : List.of(samples, health, events)) {
+                // codeforge:ignore CF-S0110 -- only the names of the three tables are inserted, and their prefix is checked in JdbcStorage
+                try (PreparedStatement statement = connection.prepareStatement("DELETE FROM " + table + " WHERE network = ?")) {
+                    bind(statement, network);
+                    statement.executeUpdate();
+                }
+            }
+            return null;
+        });
+    }
+
     // ---- reading
 
     /**
@@ -143,7 +174,7 @@ final class History {
      */
     // shortcut: averages the raw samples on every request, about a million rows for 10 servers and 30 days.
     // Store hourly averages when larger networks or longer periods are needed.
-    CompletableFuture<Chart> chart(Duration period, Duration minStep) {
+    CompletableFuture<Chart> chart(UUID network, Duration period, Duration minStep) {
         long now = System.currentTimeMillis();
         // Whole multiples of the sample interval, so that every step contains the same number of samples.
         long multiple = Math.max(1, Math.ceilDiv(period.toMillis(), MAX_POINTS * minStep.toMillis()));
@@ -152,12 +183,12 @@ final class History {
         return storage.query(connection -> {
             Map<String, List<Double[]>> servers = new TreeMap<>();
             read(connection, "SELECT sampled_at - MOD(sampled_at, ?), " + averages(SAMPLE_VALUES) + ", server FROM " + samples
-                    + " WHERE sampled_at >= ? GROUP BY 1, server ORDER BY 1", step, from, row ->
+                    + " WHERE network = ? AND sampled_at >= ? GROUP BY 1, server ORDER BY 1", step, network, from, row ->
                     servers.computeIfAbsent(row.getString(SAMPLE_VALUES.size() + 2), id -> new ArrayList<>())
                             .add(numbers(row, SAMPLE_VALUES.size() + 1)));
             List<Double[]> healthPoints = new ArrayList<>();
             read(connection, "SELECT sampled_at - MOD(sampled_at, ?), " + averages(List.of("redis_ms", "database_ms")) + " FROM "
-                    + health + " WHERE sampled_at >= ? GROUP BY 1 ORDER BY 1", step, from, row -> healthPoints.add(numbers(row, 3)));
+                    + health + " WHERE network = ? AND sampled_at >= ? GROUP BY 1 ORDER BY 1", step, network, from, row -> healthPoints.add(numbers(row, 3)));
             return new Chart(from, now, step, servers, healthPoints);
         });
     }
@@ -170,9 +201,10 @@ final class History {
         void read(ResultSet row) throws SQLException;
     }
 
-    private static void read(Connection connection, String sql, long step, long from, RowReader reader) throws SQLException {
+    private static void read(Connection connection, String sql, long step, UUID network, long from, RowReader reader)
+            throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            bind(statement, step, from);
+            bind(statement, step, network, from);
             try (ResultSet row = statement.executeQuery()) {
                 while (row.next()) {
                     reader.read(row);
@@ -191,9 +223,9 @@ final class History {
     }
 
     /** Returns the newest events first. */
-    CompletableFuture<List<AdminEvent>> events(EventQuery query) {
-        List<String> conditions = new ArrayList<>(List.of("1 = 1"));
-        List<Object> parameters = new ArrayList<>();
+    CompletableFuture<List<AdminEvent>> events(UUID network, EventQuery query) {
+        List<String> conditions = new ArrayList<>(List.of("network = ?"));
+        List<Object> parameters = new ArrayList<>(List.of(network));
         if (query.kind() != null) {
             conditions.add("kind = ?");
             parameters.add(query.kind().name());
