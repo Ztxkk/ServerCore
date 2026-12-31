@@ -85,6 +85,7 @@ final class TransientSubscription<T> implements Subscription {
             messaging.stats.handled.increment();
         } catch (InterruptedException e) {
             throw e;
+            // codeforge:ignore CF-R0302 -- a broken plugin must not end the subscription, the failure is logged
         } catch (Throwable e) {
             messaging.stats.handlerFailed.increment();
             RedisMessaging.LOGGER.error("A handler of channel '{}' failed", channel.name(), Futures.unwrap(e));

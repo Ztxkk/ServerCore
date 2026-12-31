@@ -24,6 +24,7 @@ public interface SqlDialect {
     /**
      * Creates a statement that inserts a row or changes the existing one. Its parameters are the values of all
      * columns in the order {@code keys}, {@code keep}, {@code replace}, {@code add}.
+     * Names consist of ASCII letters, digits and underscores, others are refused. The table can have a schema in front.
      *
      * @param table   the table
      * @param keys    columns of the primary key

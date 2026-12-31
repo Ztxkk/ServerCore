@@ -110,6 +110,7 @@ public final class JdbcPlayerRepository implements PlayerRepository, PlayerDataP
     @Override
     public CompletableFuture<List<PlayerHistoryEntry>> history(UUID uuid, int limit) {
         return storage.query(connection -> {
+            // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in JdbcStorage
             try (PreparedStatement statement = connection.prepareStatement("SELECT id, name, proxy, last_server, connected_at, "
                     + "ended_at FROM " + sessions + " WHERE uuid = ? ORDER BY connected_at DESC LIMIT ?")) {
                 bind(statement, uuid, limit);
@@ -188,6 +189,7 @@ public final class JdbcPlayerRepository implements PlayerRepository, PlayerDataP
     @Override
     public CompletableFuture<Map<String, Long>> statistics(UUID uuid) {
         return storage.query(connection -> {
+            // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in JdbcStorage
             try (PreparedStatement statement = connection.prepareStatement("SELECT statistic, amount FROM " + statistics
                     + " WHERE uuid = ?")) {
                 bind(statement, uuid);
@@ -207,6 +209,7 @@ public final class JdbcPlayerRepository implements PlayerRepository, PlayerDataP
     @Override
     public Optional<Stored> load(UUID uuid, PlayerDataKey<?> key) {
         return Futures.await(storage.query(connection -> {
+            // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in JdbcStorage
             try (PreparedStatement statement = connection.prepareStatement("SELECT content, revision FROM " + data
                     + " WHERE uuid = ? AND scope = ? AND namespace = ? AND name = ?")) {
                 bind(statement, uuid, key.scope().name(), key.namespace(), key.name());

@@ -86,6 +86,7 @@ public class WorkerScheduler implements PlatformScheduler, AutoCloseable {
         return () -> {
             try {
                 task.run();
+                // codeforge:ignore CF-R0302 -- a broken plugin must not end its repetition or a platform thread, the failure is logged
             } catch (Throwable e) {
                 LOGGER.error("A scheduled task failed", e);
             }

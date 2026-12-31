@@ -35,6 +35,7 @@ final class DurableSubscription<T> implements Subscription {
 
     private static final Logger LOGGER = RedisMessaging.LOGGER;
     private static final int BATCH = 32;
+    private static final long FIRST_BACKOFF = 100;
     private static final int BLOCK_MILLIS = 1000;
     private static final long DEAD_LETTER_LENGTH = 10_000;
     private static final byte[] FIRST_ID = "0-0".getBytes(StandardCharsets.UTF_8);
@@ -57,6 +58,8 @@ final class DurableSubscription<T> implements Subscription {
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
     private final Thread worker;
     private volatile boolean closed;
+    /** Milliseconds until the next attempt after a failure. Only used by the worker. */
+    private long backoff = FIRST_BACKOFF;
 
     DurableSubscription(RedisMessaging messaging, MessageChannel<T> channel, SubscribeOptions options,
             Function<ReceivedMessage<T>, ? extends CompletionStage<?>> handler, Consumer<Subscription> onClose) {
@@ -75,24 +78,13 @@ final class DurableSubscription<T> implements Subscription {
     }
 
     private void run() {
-        long backoff = 100;
         // A new group starts with the messages that arrive from now on.
         String startId = "$";
         while (!closed) {
             try {
                 createGroup(startId);
                 ready.complete(null);
-                // Nobody else uses the group of this server, so what it holds is left over from the last run.
-                recover(options.group().isPresent() ? messaging.settings.claimAfter() : Duration.ZERO);
-                long nextRecovery = System.nanoTime() + messaging.settings.claimAfter().toNanos();
-                while (!closed) {
-                    readNew();
-                    backoff = 100;
-                    if (System.nanoTime() - nextRecovery >= 0) {
-                        recover(messaging.settings.claimAfter());
-                        nextRecovery = System.nanoTime() + messaging.settings.claimAfter().toNanos();
-                    }
-                }
+                readUntilClosed();
             } catch (InterruptedException e) {
                 return;
             } catch (RuntimeException e) {
@@ -113,6 +105,20 @@ final class DurableSubscription<T> implements Subscription {
                     return;
                 }
                 backoff = Math.min(backoff * 2, 5000);
+            }
+        }
+    }
+
+    private void readUntilClosed() throws InterruptedException {
+        // Nobody else uses the group of this server, so what it holds is left over from the last run.
+        recover(options.group().isPresent() ? messaging.settings.claimAfter() : Duration.ZERO);
+        long nextRecovery = System.nanoTime() + messaging.settings.claimAfter().toNanos();
+        while (!closed) {
+            readNew();
+            backoff = FIRST_BACKOFF;
+            if (System.nanoTime() - nextRecovery >= 0) {
+                recover(messaging.settings.claimAfter());
+                nextRecovery = System.nanoTime() + messaging.settings.claimAfter().toNanos();
             }
         }
     }
@@ -213,11 +219,26 @@ final class DurableSubscription<T> implements Subscription {
             deadLetter(id, data, e.getMessage());
             return;
         }
+        if (!handle(id, data, envelope, payload, delivery)) {
+            return;
+        }
+        messaging.stats.handled.increment();
+        // Remembered before the acknowledgement: if that fails, the next delivery is recognized.
+        handled.add(envelope.id());
+        acknowledge(id);
+    }
+
+    /**
+     * Calls the handler until it succeeds or all attempts are used up.
+     *
+     * @return whether it succeeded. Otherwise the message is a dead letter now.
+     */
+    private boolean handle(String id, byte[] data, Envelope envelope, T payload, int delivery) throws InterruptedException {
         for (int attempt = delivery; ; attempt++) {
             try {
                 handler.apply(new ReceivedMessage<>(channel.name(), envelope.id(), envelope.source(),
                         Instant.ofEpochMilli(envelope.sentAt()), payload, attempt)).toCompletableFuture().get();
-                break;
+                return true;
             } catch (InterruptedException e) {
                 throw e;
             } catch (Throwable e) {
@@ -230,7 +251,7 @@ final class DurableSubscription<T> implements Subscription {
                     LOGGER.error("A handler of channel '{}' failed {} times, moving message {} to the dead-letter stream",
                             channel.name(), attempt, envelope.id(), cause);
                     deadLetter(id, data, String.valueOf(cause));
-                    return;
+                    return false;
                 }
                 LOGGER.warn("A handler of channel '{}' failed, attempt {} of {}: {}", channel.name(), attempt,
                         options.retry().maxAttempts(), String.valueOf(cause));
@@ -239,10 +260,6 @@ final class DurableSubscription<T> implements Subscription {
                 Thread.sleep(options.retry().backoffAfter(attempt));
             }
         }
-        messaging.stats.handled.increment();
-        // Remembered before the acknowledgement: if that fails, the next delivery is recognized.
-        handled.add(envelope.id());
-        acknowledge(id);
     }
 
     private void acknowledge(String id) {

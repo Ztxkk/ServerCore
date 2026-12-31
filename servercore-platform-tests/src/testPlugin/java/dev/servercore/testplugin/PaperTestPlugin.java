@@ -52,6 +52,7 @@ public final class PaperTestPlugin extends JavaPlugin {
         start.accept(() -> {
             try {
                 answer.complete(question.getAsBoolean());
+                // codeforge:ignore CF-R0302 -- part of the test result
             } catch (Throwable e) {
                 answer.completeExceptionally(e);
             }
@@ -152,6 +153,7 @@ public final class PaperTestPlugin extends JavaPlugin {
                 try {
                     far.getBlock().setType(Material.DIRT);
                     return false;
+                    // codeforge:ignore CF-R0302 -- part of the test result
                 } catch (Throwable e) {
                     return true;
                 }

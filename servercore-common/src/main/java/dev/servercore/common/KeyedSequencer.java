@@ -20,6 +20,7 @@ public final class KeyedSequencer<K> {
             CompletableFuture<T> running;
             try {
                 running = operation.get();
+                // codeforge:ignore CF-R0302 -- passed to the caller, who would wait forever otherwise
             } catch (Throwable t) {
                 running = CompletableFuture.failedFuture(t);
             }

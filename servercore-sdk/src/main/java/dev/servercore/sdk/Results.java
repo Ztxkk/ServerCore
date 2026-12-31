@@ -86,6 +86,7 @@ public final class Results {
         try {
             consumer.accept(result);
             done.complete(null);
+            // codeforge:ignore CF-R0302 -- passed to the caller, who would wait forever otherwise
         } catch (Throwable e) {
             done.completeExceptionally(e);
         }

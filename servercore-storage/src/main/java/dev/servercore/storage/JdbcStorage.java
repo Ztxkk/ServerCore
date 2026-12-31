@@ -142,11 +142,13 @@ public final class JdbcStorage implements Storage, AutoCloseable {
 
     private int migrate(Connection connection, String namespace, List<Migration> migrations) throws SQLException {
         try (Statement statement = connection.createStatement()) {
+            // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in open()
             statement.execute("CREATE TABLE IF NOT EXISTS " + migrationTable + " (namespace VARCHAR(64) NOT NULL, "
                     + "version INT NOT NULL, description VARCHAR(255) NOT NULL, checksum CHAR(64) NOT NULL, "
                     + "applied_at BIGINT NOT NULL, PRIMARY KEY (namespace, version))");
         }
         Map<Integer, String> applied = new HashMap<>();
+        // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in open()
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT version, checksum FROM " + migrationTable + " WHERE namespace = ?")) {
             statement.setString(1, namespace);
@@ -178,6 +180,7 @@ public final class JdbcStorage implements Storage, AutoCloseable {
                         statement.execute(sql);
                     }
                 }
+                // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in open()
                 try (PreparedStatement insert = transaction.prepareStatement("INSERT INTO " + migrationTable
                         + " (namespace, version, description, checksum, applied_at) VALUES (?, ?, ?, ?, ?)")) {
                     insert.setString(1, namespace);

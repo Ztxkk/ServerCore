@@ -37,15 +37,19 @@ function morph(from, to) {
     if (from.data !== to.data) from.data = to.data;
     return;
   }
-  for (const { name } of [...from.attributes]) if (name !== 'style' && name !== 'open' && !to.hasAttribute(name)) from.removeAttribute(name);
-  for (const { name, value } of to.attributes) if (name !== 'style' && from.getAttribute(name) !== value) from.setAttribute(name, value);
-  if (from.style.cssText !== to.style.cssText) from.style.cssText = to.style.cssText;
-  for (const handler of ['onclick', 'onsubmit', 'onchange']) from[handler] = to[handler];
+  morphAttributes(from, to);
   if (to.chart) {
     from.chart = to.chart;
     return; // Draws its own content.
   }
   morphChildren(from, to);
+}
+
+function morphAttributes(from, to) {
+  for (const { name } of [...from.attributes]) if (name !== 'style' && name !== 'open' && !to.hasAttribute(name)) from.removeAttribute(name);
+  for (const { name, value } of to.attributes) if (name !== 'style' && from.getAttribute(name) !== value) from.setAttribute(name, value);
+  if (from.style.cssText !== to.style.cssText) from.style.cssText = to.style.cssText;
+  for (const handler of ['onclick', 'onsubmit', 'onchange']) from[handler] = to[handler];
 }
 
 function morphChildren(from, to) {

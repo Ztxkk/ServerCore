@@ -51,6 +51,7 @@ public final class BoundedExecutor implements AutoCloseable {
                 Throwable failure = null;
                 try {
                     result = work.call();
+                    // codeforge:ignore CF-R0302 -- passed to the caller, who would wait forever otherwise
                 } catch (Throwable t) {
                     failure = t;
                 }

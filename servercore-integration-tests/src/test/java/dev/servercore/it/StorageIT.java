@@ -100,6 +100,7 @@ class StorageIT {
             await(storage.query(connection -> update(connection, upsert, id, "first", "a", 5L)));
             await(storage.query(connection -> update(connection, upsert, id, "second", text, 7L)));
             await(storage.query(connection -> {
+                // codeforge:ignore CF-S0110 -- the test creates the table name itself
                 try (PreparedStatement statement = connection.prepareStatement("SELECT id, name, body, points FROM " + table
                         + " WHERE id = ?")) {
                     statement.setObject(1, id);

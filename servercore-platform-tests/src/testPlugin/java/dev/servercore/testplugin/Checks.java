@@ -26,6 +26,7 @@ final class Checks {
         try {
             check.run();
             results.add("PASS " + name);
+            // codeforge:ignore CF-R0302 -- part of the test result
         } catch (Throwable e) {
             StringWriter trace = new StringWriter();
             e.printStackTrace(new PrintWriter(trace));

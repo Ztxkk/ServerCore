@@ -1,5 +1,6 @@
 package dev.servercore.api;
 
+// codeforge:ignore CF-M0501 -- the entry point names all services, and Events returns the shared Registration. Both are one artifact
 import dev.servercore.api.events.Events;
 import dev.servercore.api.extensions.Extensions;
 import dev.servercore.api.messaging.Messaging;

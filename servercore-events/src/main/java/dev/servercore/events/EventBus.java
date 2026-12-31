@@ -92,6 +92,7 @@ public final class EventBus implements Events, AutoCloseable {
             }
             try {
                 listener.call(event, context);
+                // codeforge:ignore CF-R0302 -- a broken plugin must not stop the other listeners, the caller gets the failure
             } catch (Throwable e) {
                 LOGGER.error("A listener for {} failed", event.getClass().getName(), e);
                 firstFailure = firstFailure == null ? e : firstFailure;
