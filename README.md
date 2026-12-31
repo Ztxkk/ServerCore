@@ -88,6 +88,17 @@ Read the [API guide](API.md) next. [servercore-examples](servercore-examples) ha
 - For contributors: [architecture](ARCHITECTURE.md), [decisions](docs/adr), [contributing](CONTRIBUTING.md),
   [benchmarks](docs/benchmarks.md), [changelog](CHANGELOG.md)
 
+## Hosted dashboard
+
+The author runs a dashboard for people who do not want to host one: <https://servercore.nexarium.de>. Type
+`servercore link https://servercore.nexarium.de` into the console of your server to get an account
+([how it works](docs/dashboard.md#networks-of-other-people)).
+
+- [Privacy policy](https://servercore.nexarium.de/privacy): what is stored, why, for how long, and how to delete it
+- [Terms of service](https://servercore.nexarium.de/terms)
+
+They apply to this dashboard only. If you run ServerCore yourself, nothing is sent to the author.
+
 ## License
 
 Copyright 2026 ZTXk. Licensed under the [Apache License 2.0](LICENSE). You may use, change and share ServerCore, also commercially, as long as you keep the license and the notices. The bundled

@@ -67,6 +67,26 @@
             "user_editable": false,
             "rules": "nullable|integer|between:0,10000",
             "field_type": "text"
+        },
+        {
+            "name": "Operator",
+            "description": "Your name and address in one line. Required for hosted networks and shown in the public privacy policy.",
+            "env_variable": "OPERATOR",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|string|max:300",
+            "field_type": "text"
+        },
+        {
+            "name": "Contact address",
+            "description": "Your email address. Required for hosted networks and shown in the public privacy policy.",
+            "env_variable": "CONTACT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "nullable|email",
+            "field_type": "text"
         }
     ]
 }

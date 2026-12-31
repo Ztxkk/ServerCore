@@ -111,7 +111,7 @@ public final class DashboardLink implements AutoCloseable {
                         + "' to your account:",
                 "  " + address + "/#/link/" + offer.code(),
                 "The dashboard receives the names, state, load and player counts of all servers. It receives no player names,"
-                        + " addresses or passwords.");
+                        + " addresses or passwords. Details: " + address + "/privacy");
     }
 
     /** Stops the reports. */

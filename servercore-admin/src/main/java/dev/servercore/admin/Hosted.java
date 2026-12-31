@@ -56,6 +56,9 @@ final class Hosted {
     private record NetworksView(List<NetworkView> networks) {
     }
 
+    private record HostedView(List<NetworkView> networks, List<Accounts.Account> accounts) {
+    }
+
     private final AdminConfig config;
     private final String version;
     private final History history;
@@ -198,14 +201,16 @@ final class Hosted {
 
     void deleteAccount(String account) {
         List<HostedNetwork> own = await(accounts.networks(account));
-        await(accounts.delete(account));
+        if (!await(accounts.delete(account))) {
+            throw notFound();
+        }
         own.forEach(network -> await(history.delete(network.id())));
-        LOGGER.info("User '{}' deleted the account", account);
+        LOGGER.info("The account '{}' was deleted", account);
     }
 
     // ---- requests of operators
 
     Response all() {
-        return Response.json(new NetworksView(await(accounts.allNetworks()).stream().map(NetworkView::of).toList()));
+        return Response.json(new HostedView(await(accounts.allNetworks()).stream().map(NetworkView::of).toList(), await(accounts.all())));
     }
 }

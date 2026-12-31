@@ -34,6 +34,8 @@ export SERVERCORE_SERVER_ID=${SERVER_ID:-admin} SERVERCORE_NETWORK_NAME=${NETWOR
   SERVERCORE_ADMIN_LISTEN=0.0.0.0 SERVERCORE_ADMIN_PORT=${SERVER_PORT:-8080} SERVERCORE_ADMIN_BEHIND_PROXY=true
 
 [ -z "${HOSTED_NETWORKS:-}" ] || export SERVERCORE_ADMIN_HOSTED_NETWORKS=$HOSTED_NETWORKS
+[ -z "${OPERATOR:-}" ] || export SERVERCORE_ADMIN_OPERATOR=$OPERATOR
+[ -z "${CONTACT:-}" ] || export SERVERCORE_ADMIN_CONTACT=$CONTACT
 
 database_pid='' redis_pid='' admin_pid=''
 running() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
@@ -92,7 +94,8 @@ backup() {
   file="backups/servercore-$(date +%Y%m%d-%H%M%S).sql.gz"
   if mariadb-dump --defaults-file=secrets/client.cnf --single-transaction --quick --no-tablespaces servercore | gzip > "$file.part"; then
     mv "$file.part" "$file"
-    find backups -name 'servercore-*.sql.gz' -mtime +14 -delete
+    # Also the copies of an update or a restore, because they contain accounts of people.
+    find backups \( -name 'servercore-*.sql.gz' -o -name 'before-update-*.sql.gz' -o -name 'restored-*.sql.gz' \) -mtime +14 -delete
     say "Wrote $file"
   else
     rm -f "$file.part"

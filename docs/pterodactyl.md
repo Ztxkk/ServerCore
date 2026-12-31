@@ -23,7 +23,8 @@ user without rights, stop command, restart and restore of a backup.
 6. Let nginx forward your domain to `http://172.18.0.1:18080`. [nginx.conf](../deploy/nginx.conf) shows the headers that are needed. The dashboard
    must only be reachable through this proxy, because it trusts the address that the proxy sends.
 
-To let other people link their networks, set the variable *Hosted networks* of the server, or `admin.hosted-networks` in `config/admin.properties`. See
+To let other people link their networks, set the variables *Hosted networks*, *Operator* and *Contact address* of the server, or `admin.hosted-networks`,
+`admin.operator` and `admin.contact` in `config/admin.properties`. See
 [networks of other people](dashboard.md#networks-of-other-people).
 
 ## Console

@@ -563,6 +563,14 @@ function selectNetwork(id) {
   refresh();
 }
 
+async function deleteAccount({ name }) {
+  if (!confirm(`Delete the account “${name}” with all its networks and their history? This cannot be undone.`)) return;
+  if (!await change(`hosted/accounts/${name}`, 'DELETE', null, `The account ${name} was deleted.`)) return;
+  cache.delete('hosted');
+  draw();
+  refresh();
+}
+
 async function removeNetwork({ id, name, account }, path) {
   if (!confirm(`Remove the network “${name}”${account === session.username ? '' : ` of ${account}`}? Its history on this dashboard is deleted and cannot be restored. The servers themselves are not changed.`)) return;
   if (!await change(`${path}/${id}`, 'DELETE', null, `The network ${name} was removed.`)) return;
@@ -610,7 +618,11 @@ function accountPage() {
 
 function hostedPage() {
   return [head('Linked networks'), h('section', { class: 'panel flush' }, content(use('hosted', 10_000), ({ networks }) => (networks.length ? networkTable(networks, 'hosted', session.role === 'OPERATOR')
-    : h('p', { class: 'empty' }, h('strong', null, 'Nobody has linked a network yet'), 'Other people connect theirs with this command in the console of their server:', linkCommand()))))];
+    : h('p', { class: 'empty' }, h('strong', null, 'Nobody has linked a network yet'), 'Other people connect theirs with this command in the console of their server:', linkCommand())))),
+    h('section', { class: 'panel flush' }, h('h2', null, 'Accounts'), content(use('hosted', 10_000), ({ accounts }) => (accounts.length ? h('table', null,
+      h('thead', null, h('tr', null, h('th', null, 'Account'), h('th', null, 'Created'), h('th'))),
+      h('tbody', null, accounts.map(item => h('tr', { 'data-key': item.name }, h('td', null, item.name), h('td', null, when(item.createdAt)),
+        h('td', { class: 'action' }, session.role === 'OPERATOR' && h('button', { 'aria-label': `Delete the account ${item.name}`, onclick: () => deleteAccount(item) }, 'Delete')))))) : h('p', { class: 'empty' }, 'There are no accounts.'))))];
 }
 
 function drawNetworks() {
@@ -706,7 +718,8 @@ function setRegistering(registering) {
   $('#login-title').textContent = registering ? 'Create your account' : 'Log in to ServerCore';
   $('#login-intro').textContent = linkCode() ? `${registering ? 'It' : 'Your account'} will be connected to the network whose console shows ${linkCode()}.`
     : registration ? `Do you run a network? Type “servercore link ${location.origin}” into the console of your server to get an account.` : '';
-  $('#login-hint').hidden = !registering;
+  $('#login-hint').hidden = $('#login-terms').hidden = !registering;
+  $('#login-legal').hidden = registering || !registration;
   $('#login-submit').textContent = registering ? 'Create account' : 'Log in';
   $('#login-switch').hidden = !linkCode();
   $('#login-switch').textContent = registering ? 'I already have an account' : 'Create a new account';
@@ -776,10 +789,12 @@ $('#logout').onclick = async () => {
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem('theme', theme);
 }
 setTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
-$('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+$('#theme').onclick = () => {
+  setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  localStorage.setItem('theme', document.documentElement.dataset.theme); // Only after a choice, as the privacy policy says.
+};
 
 $('#networks').onchange = event => selectNetwork(event.target.value);
 
@@ -803,6 +818,7 @@ setInterval(refresh, 1_000);
 
 try {
   registration = (await api('registration')).open;
+  $('#legal').hidden = !registration;
   showApp(await api('session'));
 } catch (error) {
   showLogin(error.status === 401 ? '' : `${error.message}.`);

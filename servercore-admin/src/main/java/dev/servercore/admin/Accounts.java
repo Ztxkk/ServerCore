@@ -33,6 +33,9 @@ final class Accounts {
     record HostedNetwork(UUID id, String account, String name, Instant reportedAt, NetworkReport report) {
     }
 
+    record Account(String name, Instant createdAt) {
+    }
+
     /** @param token what the network identifies itself with. Only hashes of the code and the token are kept. */
     record Offer(String code, String token) {
     }
@@ -126,11 +129,25 @@ final class Accounts {
         });
     }
 
-    CompletableFuture<Void> delete(String name) {
+    /** Deletes an account with its networks. Returns whether it existed. */
+    CompletableFuture<Boolean> delete(String name) {
         return storage.transaction(connection -> {
             update(connection, "DELETE FROM " + networks + " WHERE account = ?", name);
-            update(connection, "DELETE FROM " + accounts + " WHERE name = ?", name);
-            return null;
+            return update(connection, "DELETE FROM " + accounts + " WHERE name = ?", name) > 0;
+        });
+    }
+
+    CompletableFuture<List<Account>> all() {
+        return storage.query(connection -> {
+            // codeforge:ignore CF-S0110 -- only the table name is inserted, and its prefix is checked in JdbcStorage
+            try (PreparedStatement statement = connection.prepareStatement("SELECT name, created_at FROM " + accounts + " ORDER BY name");
+                    ResultSet row = statement.executeQuery()) {
+                List<Account> found = new ArrayList<>();
+                while (row.next()) {
+                    found.add(new Account(row.getString(1), Instant.ofEpochMilli(row.getLong(2))));
+                }
+                return found;
+            }
         });
     }
 

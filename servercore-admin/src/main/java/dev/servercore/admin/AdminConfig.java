@@ -21,11 +21,14 @@ import org.slf4j.LoggerFactory;
  * @param metricsToken bearer token for {@code /metrics}, or null if metrics are off
  * @param hostedNetworks how many networks of other people can be linked, 0 turns accounts off
  * @param reportInterval time between two reports of a hosted network
+ * @param operator     name and address of who runs a dashboard for other people, or null
+ * @param contact      email address of the operator, or null
+ * @param hosting      company and country of the server, or null
  * @param users        users by name
  */
 public record AdminConfig(String listen, int port, boolean behindProxy, boolean secureCookies, Duration sessionTimeout,
         Duration sampleInterval, Duration retention, String metricsToken, int hostedNetworks, Duration reportInterval,
-        Map<String, User> users) {
+        String operator, String contact, String hosting, Map<String, User> users) {
 
     static final String FILE_NAME = "admin.properties";
     static final String USER_PREFIX = "admin.users.";
@@ -66,6 +69,16 @@ public record AdminConfig(String listen, int port, boolean behindProxy, boolean 
         if (token != null && token.length() < 32) {
             throw Settings.invalid("admin.metrics-token", "must have at least 32 characters");
         }
+        int hostedNetworks = settings.integer("admin.hosted-networks", 0, 0, 10_000);
+        String operator = settings.string("admin.operator", null);
+        String contact = settings.string("admin.contact", null);
+        if (hostedNetworks > 0 && operator == null) {
+            throw Settings.invalid("admin.operator", "is required when admin.hosted-networks is on, because the privacy policy names who "
+                    + "stores the data. Enter your name and address");
+        }
+        if (hostedNetworks > 0 && (contact == null || !contact.matches("[^\\s@<>\"]+@[^\\s@<>\"]+"))) {
+            throw Settings.invalid("admin.contact", "must be an email address when admin.hosted-networks is on");
+        }
         Duration second = Duration.ofSeconds(1);
         return new AdminConfig(settings.string("admin.listen", "127.0.0.1"),
                 settings.integer("admin.port", 8080, 0, 65535), settings.bool("admin.behind-proxy", false),
@@ -73,8 +86,8 @@ public record AdminConfig(String listen, int port, boolean behindProxy, boolean 
                 settings.duration("admin.session-timeout", Duration.ofHours(12), Duration.ofMinutes(1)),
                 settings.duration("admin.sample-interval", Duration.ofSeconds(30), second),
                 settings.duration("admin.history-retention", Duration.ofDays(30), Duration.ofHours(1)), token,
-                settings.integer("admin.hosted-networks", 0, 0, 10_000),
-                settings.duration("admin.report-interval", Duration.ofSeconds(15), second),
+                hostedNetworks, settings.duration("admin.report-interval", Duration.ofSeconds(15), second),
+                operator, contact, settings.string("admin.hosting", null),
                 Map.copyOf(users));
     }
 

@@ -51,7 +51,8 @@ class HostedIT {
             network.startReady("private-server", PlatformType.PAPER);
             Properties properties = new Properties();
             properties.putAll(Map.of("admin.port", "0", "admin.sample-interval", "1s", "admin.secure-cookies", "false",
-                    "admin.behind-proxy", "true", "admin.report-interval", "1s", "admin.hosted-networks", "" + hostedNetworks,
+                    "admin.behind-proxy", "true", "admin.operator", "Jane <Doe> & Co, Street 1",
+                    "admin.contact", "jane@example.com", "admin.report-interval", "1s", "admin.hosted-networks", "" + hostedNetworks,
                     "admin.users.alice", "operator:" + HASH, "admin.users.bob", "viewer:" + HASH));
             server = AdminServer.start(AdminConfig.parse(new Settings(properties, Map.of())), runtime);
         }
@@ -89,7 +90,7 @@ class HostedIT {
         }
 
         HttpResponse<String> send(String method, String path, String body, String... headers) {
-            var request = HttpRequest.newBuilder(URI.create(dashboard.address() + "/api/v1/" + path)).header("Content-Type", "application/json")
+            var request = HttpRequest.newBuilder(URI.create(dashboard.address() + "/api/v1/" + path).normalize()).header("Content-Type", "application/json")
                     .header("X-Forwarded-For", ip).header("X-CSRF-Token", csrf.isEmpty() ? "none" : csrf)
                     .method(method, body == null ? BodyPublishers.noBody() : BodyPublishers.ofString(body));
             if (!cookie.isEmpty()) {
@@ -208,6 +209,17 @@ class HostedIT {
             assertEquals(204, alice.status("DELETE", "hosted/" + networkOfDave, null));
             assertEquals(List.of(), dave.servers(""));
             assertEquals(0, dave.get("events").getAsJsonArray("events").size());
+
+            // The operator can delete an account on request, for example if the password is lost.
+            assertEquals(2, alice.get("hosted").getAsJsonArray("accounts").size());
+            assertEquals(405, dave.status("DELETE", "hosted/accounts/carol", null));
+            assertEquals(403, bob.status("DELETE", "hosted/accounts/dave", null));
+            assertEquals(204, alice.status("DELETE", "hosted/accounts/carol", null));
+            assertEquals(404, alice.status("DELETE", "hosted/accounts/carol", null));
+            assertEquals(401, carol.status("GET", "session", null));
+            assertEquals(401, carol.login("carol", PASSWORD));
+            assertEquals(0, alice.get("hosted").getAsJsonArray("networks").size());
+            assertEquals(200, dave.status("GET", "session", null));
         }
     }
 
@@ -309,6 +321,21 @@ class HostedIT {
     }
 
     @Test
+    void thePrivacyPolicyHasTheValuesOfTheInstallation() {
+        try (Dashboard dashboard = new Dashboard("mariadb", 5)) {
+            Client client = new Client(dashboard);
+            for (String page : new String[] {"privacy", "terms"}) {
+                var response = client.send("GET", "../../" + page, null);
+                assertEquals(200, response.statusCode());
+                assertTrue(response.body().contains("Jane &lt;Doe&gt; &amp; Co, Street 1") && response.body().contains("mailto:jane@example.com"));
+                assertFalse(response.body().contains("{{"), page);
+            }
+            String privacy = client.send("GET", "../../privacy", null).body();
+            assertTrue(privacy.contains("<td>30 days</td>") && privacy.contains("at most 12 hours"));
+        }
+    }
+
+    @Test
     void withoutHostedNetworksNothingOfThisExists() {
         try (Dashboard dashboard = new Dashboard("mariadb", 0); Network network = new Network("mariadb")) {
             Client client = new Client(dashboard);
@@ -316,6 +343,7 @@ class HostedIT {
             for (String path : new String[] {"register", "links", "report"}) {
                 assertEquals(401, client.status("POST", path, "{}"), path);
             }
+            assertEquals(404, client.status("GET", "../../privacy", null));
             ServerCoreRuntime server = network.startReady("lobby", PlatformType.PAPER);
             assertEquals(1, await(ServerCoreCommand.run(server, true, "link", dashboard.address())).size());
             for (String address : new String[] {"http://panel.example.com", "ftp://localhost", "https://", "https://user@panel.example.com", "%"}) {

@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ public final class AdminServer implements AutoCloseable {
     static final Duration ANSWER_LIMIT = Duration.ofSeconds(10);
     private static final Pattern MAINTENANCE_PATH = Pattern.compile("servers/([^/]+)/maintenance");
     private static final Pattern HOSTED_PATH = Pattern.compile("hosted/([0-9a-f-]{36})");
+    private static final Pattern ACCOUNT_PATH = Pattern.compile("hosted/accounts/([a-z0-9_-]{3,32})");
     private static final Pattern PLAYER_PATH = Pattern.compile("players/([^/]+)");
     private static final Map<String, String> FILES = Map.of("index.html", "text/html; charset=utf-8",
             "app.js", "text/javascript; charset=utf-8", "charts.js", "text/javascript; charset=utf-8",
@@ -110,8 +112,12 @@ public final class AdminServer implements AutoCloseable {
         History stored = new History(runtime.storage(), prefix);
         this.history = new HistoryApi(stored);
         this.hosted = new Hosted(config, runtime.storage(), prefix, runtime.version().toString(), stored, history);
-        FILES.forEach((name, type) -> files.put("/" + name, load(name, type)));
+        FILES.forEach((name, type) -> files.put("/" + name, file(read(name), type)));
         files.put("/", files.get("/index.html"));
+        if (config.hostedNetworks() > 0) {
+            files.put("/privacy", legal("privacy.html"));
+            files.put("/terms", legal("terms.html"));
+        }
         Futures.await(stored.migrate(), Duration.ofMinutes(5));
         Futures.await(hosted.accounts().migrate(), Duration.ofMinutes(5));
         try {
@@ -144,14 +150,36 @@ public final class AdminServer implements AutoCloseable {
         return server.getAddress().getPort();
     }
 
-    private static Response load(String name, String type) {
+    private static String read(String name) {
         try (InputStream in = AdminServer.class.getResourceAsStream("/dashboard/" + name)) {
-            byte[] content = in.readAllBytes();
-            String tag = "\"" + Passwords.encode(Passwords.sha256(new String(content, java.nio.charset.StandardCharsets.UTF_8))) + "\"";
-            return new Response(200, type, content, Map.of("Cache-Control", "no-cache", "ETag", tag));
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    private static Response file(String content, String type) {
+        String tag = "\"" + Passwords.encode(Passwords.sha256(content)) + "\"";
+        return new Response(200, type, content.getBytes(StandardCharsets.UTF_8), Map.of("Cache-Control", "no-cache", "ETag", tag));
+    }
+
+    /** A page about accounts, with the values of this installation. */
+    private Response legal(String name) {
+        String hosting = config.hosting() == null ? "The server may be rented from a hosting company, which then processes the data on behalf of the operator."
+                : "The server is hosted by " + config.hosting() + ", which processes the data on behalf of the operator.";
+        String page = read(name).replace("{{operator}}", escape(config.operator())).replace("{{contact}}", escape(config.contact()))
+                .replace("{{hosting}}", escape(hosting)).replace("{{retention}}", words(config.retention()))
+                .replace("{{session}}", words(config.sessionTimeout()));
+        return file(page, "text/html; charset=utf-8");
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    private static String words(Duration duration) {
+        long minutes = duration.toMinutes();
+        return minutes % 1440 == 0 ? minutes / 1440 + " days" : minutes % 60 == 0 ? minutes / 60 + " hours" : minutes + " minutes";
     }
 
     // ---- requests
@@ -295,6 +323,15 @@ public final class AdminServer implements AutoCloseable {
             requireOperator(session, "remove networks");
             LOGGER.info("User '{}' removed the hosted network {}", session.user(), hostedNetwork.group(1));
             return hosted.remove(UUID.fromString(hostedNetwork.group(1)), null);
+        }
+        Matcher account = ACCOUNT_PATH.matcher(path);
+        if (account.matches()) {
+            allow(request, "DELETE");
+            requireOperator(session, "delete accounts");
+            LOGGER.info("User '{}' deletes the account '{}'", session.user(), account.group(1));
+            hosted.deleteAccount(account.group(1));
+            sessions.endOthers(account.group(1), "");
+            return new Response(204, "application/json", new byte[0], Map.of());
         }
         allow(request, "GET");
         Matcher player = PLAYER_PATH.matcher(path);

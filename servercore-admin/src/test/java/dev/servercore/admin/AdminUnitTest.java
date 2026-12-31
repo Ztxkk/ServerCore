@@ -95,6 +95,10 @@ class AdminUnitTest {
         assertThrows(ServerCoreException.class, () -> config("admin.users.alice", "operator:password"));
         assertThrows(ServerCoreException.class, () -> config("admin.users.al ice", "operator:" + hash));
         assertThrows(ServerCoreException.class, () -> config("admin.metrics-token", "short"));
+        // Nobody can store data of other people without saying who does it.
+        assertThrows(ServerCoreException.class, () -> config("admin.hosted-networks", "1"));
+        assertThrows(ServerCoreException.class, () -> config("admin.hosted-networks", "1", "admin.operator", "Jane Doe", "admin.contact", "none"));
+        assertEquals(1, config("admin.hosted-networks", "1", "admin.operator", "Jane Doe", "admin.contact", "jane@example.com").hostedNetworks());
     }
 
     @Test

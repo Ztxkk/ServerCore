@@ -53,7 +53,15 @@ anything in the network.
 - Load is stored every two minutes (four times `admin.sample-interval`). 100 servers need about 2 million rows for 30 days.
 - A network can have up to 50 servers. The link is stored in `dashboard.properties` in the folder of the plugin.
 
-If you offer this in public, you store data of other people. Check which legal notices your country requires.
+You store data of other people. The dashboard therefore publishes a privacy policy at `/privacy` and terms of service at `/terms`, and links both on the
+login page. They contain the name, address and email address from `admin.operator` and `admin.contact`; without these values the service
+does not start with linked networks. The texts are in
+[`privacy.html`](../servercore-admin/src/main/resources/dashboard/privacy.html) and
+[`terms.html`](../servercore-admin/src/main/resources/dashboard/terms.html). They describe what the software and the documented installations do:
+web server logs of up to 15 days, and backups of two weeks. They do not cover players of your own network, whose names and sessions the
+dashboard shows to its users. Check the texts, change them if your installation differs, and find out what else your country requires. They are not legal advice.
+
+Operators can delete an account on the page *Linked networks*, for example when somebody asks for it and has lost the password.
 
 ## Configuration
 
@@ -67,6 +75,8 @@ If you offer this in public, you store data of other people. Check which legal n
 | `admin.history-retention` | `30d` | |
 | `admin.metrics-token` | – | Turns `/metrics` on, at least 32 characters |
 | `admin.hosted-networks` | `0` | How many networks of other people can be linked, `0` turns it off |
+| `admin.operator`, `admin.contact` | – | Name with address, and email address of who runs the dashboard. Required for linked networks, and public |
+| `admin.hosting` | – | Company and country of the server, for the privacy policy |
 | `admin.report-interval` | `15s` | Time between two reports of a linked network |
 | `admin.users.<name>` | – | `role:hash` |
 
@@ -86,7 +96,8 @@ matching HTTP status.
 | `GET /history?period=1h\|8h\|24h\|7d\|30d` | any | Averages per server: time, players, TPS, CPU, memory, messages sent and handled per second; and the latency of the backends |
 | `GET /events?kind=&server=&player=&limit=&before=` | any | Newest first. `next` in the answer is the value of `before` for the next page |
 | `GET /health` | any | Redis, database and registry with latency and details |
-| `GET /hosted`, `DELETE /hosted/{id}` | viewer, operator | Linked networks of other people |
+| `GET /hosted`, `DELETE /hosted/{id}` | viewer, operator | Linked networks and accounts of other people |
+| `DELETE /hosted/accounts/{name}` | operator | Deletes an account with its networks and history |
 | `GET /registration` | – | Whether networks can be linked |
 | `POST /links` | – | Used by the plugin. Body `{"network"}`, returns the code and the token |
 | `POST /report` | token of the network | Used by the plugin |
