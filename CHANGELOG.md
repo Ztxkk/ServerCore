@@ -18,4 +18,5 @@ First version, API 0.1.
 - Velocity plugin: automatic registration of servers, maintenance mode and capacity.
 - Extensions for all platforms.
 - SDK with an in-memory test network, and two examples.
+- Egg and image for Pterodactyl with Redis, MariaDB and the dashboard in one server.
 - Administration service: authenticated API, dashboard, event history, statistics and Prometheus metrics.

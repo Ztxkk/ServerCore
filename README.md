@@ -82,7 +82,7 @@ Read the [API guide](API.md) next. [servercore-examples](servercore-examples) ha
 ## Documentation
 
 - For operators: [installation](docs/installation.md), [configuration](docs/configuration.md),
-  [dashboard and administration API](docs/dashboard.md), [deployment on a server](docs/deployment.md),
+  [dashboard and administration API](docs/dashboard.md), [deployment on a server](docs/deployment.md) or [in Pterodactyl](docs/pterodactyl.md),
   [security](SECURITY.md), [compatibility](docs/compatibility.md)
 - For plugin developers: [API guide](API.md), [API migration](docs/api-migration.md), [examples](servercore-examples)
 - For contributors: [architecture](ARCHITECTURE.md), [decisions](docs/adr), [contributing](CONTRIBUTING.md),

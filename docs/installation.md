@@ -23,7 +23,7 @@ docker compose -f deploy/compose.dev.yml up -d
 
 This starts Redis and MariaDB on `127.0.0.1` with the password `servercore`. Use it for development only.
 
-For a real network follow [deployment](deployment.md), or set them up yourself:
+For a real network follow [deployment](deployment.md) or [Pterodactyl](pterodactyl.md), or set them up yourself:
 
 - **Redis** needs a password or an ACL user, and `appendonly yes` if durable messages have to survive a restart of Redis.
   Set `maxmemory-policy noeviction`. Any other policy can silently delete messages and sessions.
