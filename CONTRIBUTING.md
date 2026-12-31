@@ -60,6 +60,7 @@ there. Every public element needs Javadoc; the build checks it.
 - No Bukkit, Folia or Velocity class outside of the platform adapters.
 - Handle a failure or pass it on. An empty `catch` needs a comment that says why nothing is lost.
 - Never put a value into SQL with `+`. Never log a credential.
+- Never wait inside of `synchronized`. On Java 21 this blocks the carrier of a virtual thread. Use `ReentrantLock`.
 - Bounded queues only. Every wait has a time limit.
 - No new dependency for something the JDK can do.
 - Comments explain why. `shortcut:` marks a known limit and says when to replace it.

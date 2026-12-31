@@ -36,8 +36,8 @@ replacements of Redis, Redis Cluster, Sentinel, and MySQL are untested.
 
 ## Java
 
-The code is compiled for Java 21 and uses only its API (`--release 21`). The tests ran on Java 26. The workflow in
-`.github/workflows` is set up for Java 21 and 25, but has not run yet.
+The code is compiled for Java 21 and uses only its API (`--release 21`). The [build workflow](https://github.com/Ztxkk/ServerCore/actions) runs all unit
+and integration tests on Linux with Java 21 and 25. The platform tests ran on Java 26.
 
 ## Checked by hand
 
@@ -49,8 +49,7 @@ The code is compiled for Java 21 and uses only its API (`--release 21`). The tes
 
 ## Not tested
 
-- The build of the jar inside of Docker and the Caddy profile: see the note in [deployment](deployment.md)
-- The start of backends through Testcontainers
-- The plugins on Linux, and anything on macOS. The administration service runs on Linux with Java 25.
+- The Caddy profile: see the note in [deployment](deployment.md)
+- The plugins inside of game servers on Linux, and anything on macOS
 - Other browsers
 - Networks with more than eight servers, or with real players over a longer time

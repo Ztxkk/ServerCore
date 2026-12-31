@@ -6,9 +6,9 @@ dashboard. Game servers and proxies run on the same machine, or on others that a
 Every owner of a network runs an installation of their own, with their own Redis, database, secret and dashboard. Never connect servers of different
 owners to the same installation: every member can read and change the player data of all others.
 
-> Tested on 31 December 2026 on Ubuntu, next to other services: Redis, MariaDB and the administration service from
-> `compose.yml` with the prebuilt jar, `setup.sh`, `add-user.sh`, `backup.sh` with a restore, and `nginx.sh` with a certificate from Let's Encrypt. Not tested yet:
-> the build of the jar inside of Docker, the `https` profile with Caddy, and a restart of the machine.
+> The [build workflow](https://github.com/Ztxkk/ServerCore/actions) follows steps 2 to 4 and 6 on every change: secrets, image, services, user, login and
+> backup. `nginx.sh` and restoring a backup were tested by hand on 31 December 2026. Not tested yet: the `https` profile with Caddy, and a restart of the
+> machine.
 
 ## What you need
 

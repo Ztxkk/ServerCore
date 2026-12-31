@@ -4,7 +4,7 @@
 
 | | Minimum | Tested with |
 |---|---|---|
-| Java | 21 | 26 (see [compatibility](compatibility.md)) |
+| Java | 21 | 21, 25 and 26 (see [compatibility](compatibility.md)) |
 | Redis | 6.2 | 8.12.2 |
 | MariaDB | 10.11 | 11.8.10 |
 | PostgreSQL (instead of MariaDB) | 14 | 17.7 |

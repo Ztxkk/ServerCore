@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -222,20 +223,28 @@ public final class ServerCoreRuntime implements ServerCoreApi, AutoCloseable {
                 });
     }
 
+    /** Not a monitor: until Java 24 a virtual thread that waits inside of one blocks its carrier thread. */
+    private final ReentrantLock closing = new ReentrantLock();
+
     /** Leaves the network and closes all connections. Blocks for a few seconds at most. */
     @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
+    public void close() {
+        closing.lock();
         try {
-            Futures.await(servers.setState(ServerStatus.STOPPING), Duration.ofSeconds(2));
-        } catch (ServerCoreException e) {
-            LOGGER.warn("The network was not told that this server is stopping: {}", e.getMessage());
+            if (closed) {
+                return;
+            }
+            closed = true;
+            try {
+                Futures.await(servers.setState(ServerStatus.STOPPING), Duration.ofSeconds(2));
+            } catch (ServerCoreException e) {
+                LOGGER.warn("The network was not told that this server is stopping: {}", e.getMessage());
+            }
+            closeResources();
+            LOGGER.info("ServerCore has stopped");
+        } finally {
+            closing.unlock();
         }
-        closeResources();
-        LOGGER.info("ServerCore has stopped");
     }
 
     private void closeResources() {
