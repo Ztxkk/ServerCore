@@ -41,7 +41,7 @@ a private network or a VPN such as WireGuard.
 
 ## 2. The plugin on Paper and Folia
 
-1. Copy `ServerCore-<version>-paper.jar` into `plugins`. The same jar works on Paper and Folia.
+1. Copy `ServerCore-*-paper.jar` into `plugins`. The same jar works on Paper and Folia.
 2. Start the server once. ServerCore writes `plugins/ServerCore/servercore.properties` and disables itself, because
    `server.id` is missing.
 3. Set at least:
@@ -63,7 +63,7 @@ Behind Velocity, `server.id` has to be the name of the server in `velocity.toml`
 
 ## 3. The plugin on Velocity
 
-1. Copy `ServerCore-<version>-velocity.jar` into `plugins`, start once, and edit `plugins/servercore/servercore.properties`
+1. Copy `ServerCore-*-velocity.jar` into `plugins`, start once, and edit `plugins/servercore/servercore.properties`
    as above. Proxies do not need `server.address`.
 2. Restart.
 

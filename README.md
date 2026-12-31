@@ -90,7 +90,7 @@ Read the [API guide](API.md) next. [servercore-examples](servercore-examples) ha
 
 ## License
 
-[Apache License 2.0](LICENSE). You may use, change and share ServerCore, also commercially, as long as you keep the license and the notices. The bundled
+Copyright 2026 ZTXk. Licensed under the [Apache License 2.0](LICENSE). You may use, change and share ServerCore, also commercially, as long as you keep the license and the notices. The bundled
 libraries have [their own licenses](THIRD-PARTY.md).
 
 ServerCore is not an official Minecraft product. It is not approved by or associated with Mojang, Microsoft or PaperMC.

@@ -8,11 +8,11 @@ a second one would record every event twice.
 ## Install
 
 ```sh
-java -jar ServerCore-<version>-admin.jar admin/                     # creates admin/servercore.properties and admin.properties
+java -jar ServerCore-*-admin.jar admin/                     # creates admin/servercore.properties and admin.properties
 # edit both files: at least server.id=admin, the backends and the secret
-java -jar ServerCore-<version>-admin.jar user alice operator        # asks for a password, prints a line
+java -jar ServerCore-*-admin.jar user alice operator        # asks for a password, prints a line
 # add the line to admin/admin.properties
-java -jar ServerCore-<version>-admin.jar admin/
+java -jar ServerCore-*-admin.jar admin/
 ```
 
 Open `http://localhost:8080`. For access from elsewhere put a reverse proxy with HTTPS in front of it, as in

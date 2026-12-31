@@ -27,9 +27,3 @@ and new servers can run together.
 ### To 0.1
 
 This is the first version. There is nothing to migrate.
-
-<!-- Template for later versions:
-### From 0.1 to 0.2
-| Before | After | Reason |
-|---|---|---|
--->

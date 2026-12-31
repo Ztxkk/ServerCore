@@ -25,6 +25,8 @@ final class Backends {
         }
     }
 
+    /** Unlike the names of user and database, so that tests can search for it in messages. */
+    private static final String PASSWORD = "only-for-containers";
     private static final Map<String, Address> STARTED = new java.util.concurrent.ConcurrentHashMap<>();
 
     private Backends() {
@@ -42,18 +44,18 @@ final class Backends {
         return switch (kind) {
             case "REDIS" -> {
                 var redis = new GenericContainer<>("redis:8-alpine").withExposedPorts(6379)
-                        .withCommand("redis-server", "--requirepass", "test");
+                        .withCommand("redis-server", "--requirepass", PASSWORD);
                 redis.start();
-                yield new Address("default", "test", redis.getHost(), redis.getMappedPort(6379), "0");
+                yield new Address("default", PASSWORD, redis.getHost(), redis.getMappedPort(6379), "0");
             }
             case "MARIADB" -> {
-                var mariadb = new MariaDBContainer("mariadb:11.8");
+                var mariadb = new MariaDBContainer("mariadb:11.8").withPassword(PASSWORD);
                 mariadb.start();
                 yield new Address(mariadb.getUsername(), mariadb.getPassword(), mariadb.getHost(),
                         mariadb.getMappedPort(3306), mariadb.getDatabaseName());
             }
             default -> {
-                var postgres = new PostgreSQLContainer("postgres:17-alpine");
+                var postgres = new PostgreSQLContainer("postgres:17-alpine").withPassword(PASSWORD);
                 postgres.start();
                 yield new Address(postgres.getUsername(), postgres.getPassword(), postgres.getHost(),
                         postgres.getMappedPort(5432), postgres.getDatabaseName());

@@ -1,6 +1,7 @@
 name: ExampleCoins
 version: '1.0'
 main: dev.servercore.examples.coins.CoinsPlugin
+author: ZTXk
 api-version: '1.21'
 folia-supported: true
 depend: [ServerCore]

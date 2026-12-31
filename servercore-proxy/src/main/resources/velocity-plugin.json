@@ -3,7 +3,8 @@
   "name": "ServerCore",
   "version": "${version}",
   "description": "Infrastructure framework for Minecraft networks",
-  "authors": ["ServerCore contributors"],
+  "url": "https://github.com/Ztxkk/ServerCore",
+  "authors": ["ZTXk"],
   "dependencies": [],
   "main": "dev.servercore.velocity.ServerCoreVelocityPlugin"
 }

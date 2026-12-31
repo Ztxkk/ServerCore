@@ -1,6 +1,7 @@
 name: ServerCoreTest
 version: '1'
 main: dev.servercore.testplugin.PaperTestPlugin
+author: ZTXk
 api-version: '1.21'
 folia-supported: true
 depend: [ServerCore]

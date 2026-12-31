@@ -2,6 +2,8 @@ name: ServerCore
 version: '${version}'
 main: dev.servercore.paper.plugin.ServerCorePlugin
 description: Infrastructure framework for Minecraft networks
+author: ZTXk
+website: https://github.com/Ztxkk/ServerCore
 api-version: '1.21'
 folia-supported: true
 commands:

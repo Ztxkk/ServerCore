@@ -24,6 +24,15 @@ publishing {
                 name = project.name
                 description = provider { project.description }
                 url = "https://github.com/Ztxkk/ServerCore"
+                developers {
+                    developer {
+                        id = "Ztxkk"
+                        name = "ZTXk"
+                    }
+                }
+                scm {
+                    url = "https://github.com/Ztxkk/ServerCore"
+                }
                 licenses {
                     license {
                         name = "Apache-2.0"
